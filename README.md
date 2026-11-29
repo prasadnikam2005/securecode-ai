@@ -1,271 +1,556 @@
 # 🛡️ SecureCode AI
 
-### AI-Powered Python Code Generation, Security Analysis & Sandbox Verification
+### AI-Powered Python Code Generation, Security Analysis, Debugging & Sandbox Verification
 
 <p align="center">
 
 **Generate. Analyze. Debug. Test. Verify.**
 
-An AI-assisted Python code engineering platform that combines Large Language Models with static security analysis, Docker isolation, automated debugging, and pytest-based verification.
+An AI-assisted Python code engineering framework that combines Large Language Models (LLMs), static security analysis, dependency inspection, Docker-based execution isolation, automated debugging, and pytest-based verification.
+
+</p>
+
+<p align="center">
+
+<a href="https://securecode-ai-3mrnr5hapmjstxniau6u5a.streamlit.app/"><strong>🚀 Live Application</strong></a>
+&nbsp; • &nbsp;
+<a href="https://github.com/prasadnikam2005/securecode-ai"><strong>📂 GitHub Repository</strong></a>
 
 </p>
 
 ---
 
-## 🌟 What is SecureCode AI?
+## 📌 Table of Contents
 
-Imagine generating Python code using AI. The code looks correct, but does it actually work? Is it secure? Does it contain bugs? Can it pass meaningful tests?
-
-**SecureCode AI is built to answer these questions.**
-
-It is a multimodal Python code engineering framework that helps users:
-
-- Generate Python code using AI.
-- Analyze code for security vulnerabilities and quality issues.
-- Identify missing dependencies.
-- Execute code inside an isolated Docker sandbox.
-- Detect and explain runtime errors.
-- Generate automated test cases.
-- Verify suggested fixes using pytest.
-
-The central idea is simple:
-
-> 💡 **AI can generate code, but code should earn trust through analysis, isolated execution, and testing.**
-
-### 🎯 Who is this project for?
-
-| Audience | What they can explore |
-|---|---|
-| 🌱 Beginners & Students | AI code generation, Python debugging, and automated testing. |
-| 👨‍💻 Python Developers | Code quality, dependency analysis, security scanning, and debugging. |
-| 🔬 AI/ML Engineers | LLM integration, prompt processing, and AI-assisted engineering workflows. |
-| 🔐 Security Enthusiasts | Static analysis, Docker isolation, and secure execution concepts. |
-| 🏢 Technical Reviewers | Software architecture, verification logic, testing, and engineering decisions. |
-
-<text>**Project scope:** A local, single-user engineering and portfolio demonstration application. It is not a production multi-tenant SaaS service.</text>
+1. [Project Overview](#-project-overview)
+2. [Live Application](#-live-application)
+3. [Problem Statement](#-problem-statement)
+4. [Project Objectives](#-project-objectives)
+5. [Key Features](#-key-features)
+6. [System Workflow](#-system-workflow)
+7. [System Architecture](#️-system-architecture)
+8. [Technology Stack](#️-technology-stack)
+9. [Project Structure](#-project-structure)
+10. [Installation and Local Setup](#-installation-and-local-setup)
+11. [How to Use the Application](#-how-to-use-the-application)
+12. [Example Demonstrations](#-example-demonstrations)
+13. [Docker Sandbox and Security](#-docker-sandbox-and-security)
+14. [Testing and Verification](#-testing-and-verification)
+15. [Cloud Deployment Architecture](#-cloud-deployment-architecture)
+16. [Known Limitations](#️-known-limitations)
+17. [Future Enhancements](#-future-enhancements)
+18. [Additional Documentation](#-additional-documentation)
+19. [Author](#-author)
 
 ---
 
-## ✨ Key Features
+## 🌟 Project Overview
 
-### 1. 🤖 AI-Powered Code Generation
+Writing Python code with the help of Generative AI has become increasingly common. However, generating code is only one part of software development.
 
-- Generate Python code from natural-language instructions.
-- Uses the Groq API with the `openai/gpt-oss-120b` model.
-- Extracts and validates generated Python code.
-- Supports syntax validation and candidate code improvements.
+AI-generated code may contain:
+
+- Syntax errors and runtime exceptions.
+- Security vulnerabilities.
+- Incorrect dependency declarations.
+- Logical errors.
+- Poor coding practices.
+- Inadequate handling of boundary conditions.
+
+A generated solution may appear correct without being properly tested or verified.
+
+**SecureCode AI addresses this engineering challenge by combining AI-assisted code generation with deterministic analysis, isolated execution, automated debugging and testing.**
+
+It provides a structured workflow in which Python code can be generated or submitted, analyzed for security and quality issues, executed in an isolated Docker environment, debugged, and evaluated using automatically generated pytest test cases.
+
+### Core Engineering Principle
+
+> AI can generate code, but code should earn trust through analysis, isolated execution, and testing.
+
+### Project Scope
+
+SecureCode AI is a personal, local-first engineering and portfolio project developed to explore the integration of Generative AI with Python software engineering and secure code execution.
+
+It is designed as a single-user engineering demonstration application. It is not a production multi-tenant SaaS platform or a security certification system.
+
+---
+
+## 🎯 Problem Statement
+
+Traditional AI-based code generation tools primarily focus on producing source code from natural-language instructions.
+
+However, code generation alone does not establish:
+
+1. Whether the generated code is syntactically valid.
+2. Whether required dependencies are available.
+3. Whether the code contains known security vulnerabilities.
+4. Whether the code executes successfully.
+5. Whether runtime errors can be identified and explained.
+6. Whether suggested corrections work against relevant test cases.
+
+SecureCode AI explores an integrated workflow to address these concerns through multiple stages of code analysis and verification.
+
+### Project Objectives
+
+- Integrate Large Language Models into Python code generation.
+- Support multiple input methods, including text, source code and images.
+- Extract Python code from screenshots using OCR.
+- Identify imported modules and missing dependencies.
+- Perform static security and code-quality analysis.
+- Execute submitted code inside an isolated Docker environment.
+- Identify runtime errors and generate debugging suggestions.
+- Generate automated pytest test cases.
+- Evaluate suggested fixes through test execution.
+- Present consolidated analysis and verification results through a Streamlit dashboard.
+
+---
+
+## 🌐 Live Application
+
+<badge>Live deployment</badge>
+
+**SecureCode AI is deployed on Streamlit Community Cloud.**
+
+<https://securecode-ai-3mrnr5hapmjstxniau6u5a.streamlit.app/>
+
+The hosted application allows visitors to explore the Streamlit interface and supported code-processing workflows without setting up the complete local development environment.
+
+### Deployment Information
+
+| Configuration | Details |
+|---|---|
+| Application Name | SecureCode AI |
+| Hosting Platform | Streamlit Community Cloud |
+| GitHub Repository | `prasadnikam2005/securecode-ai` |
+| Deployment Branch | `main` |
+| Application Entry Point | `app.py` |
+| Python Version | Python 3.12 |
+| LLM Provider | Groq API |
+| LLM Model | `openai/gpt-oss-120b` |
+| Secrets Management | Streamlit Cloud Secrets |
+
+### Cloud vs Local Execution
+
+The hosted environment and local environment do not provide identical capabilities.
+
+The Docker sandbox requires a Docker daemon, which is not available in the Streamlit Community Cloud deployment environment.
+
+| Application Capability | Streamlit Cloud | Local Environment |
+|---|---|---|
+| Streamlit dashboard | Available | Available |
+| Text prompt input | Available | Available |
+| Existing Python code input | Available | Available |
+| Image upload interface | Available | Available |
+| Groq API integration | Depends on valid configured secrets and API availability | Available after API configuration |
+| Code generation | Depends on LLM connectivity | Available after API configuration |
+| Python AST dependency analysis | Subject to deployment environment | Available |
+| Bandit analysis | Depends on installed tool availability | Available with configured tools |
+| Pylint analysis | Depends on installed tool availability | Available with configured tools |
+| Semgrep analysis | Depends on optional tool availability | Available with local configuration |
+| Tesseract OCR processing | Depends on Tesseract availability | Available after installation |
+| Docker-isolated code execution | Unavailable | Available with Docker |
+| Sandboxed pytest execution | Unavailable | Available with Docker |
+
+**Important cloud execution behaviour:**
+
+- Docker-based code execution is unavailable in the hosted environment.
+- The application does not execute submitted code directly on the cloud host as a fallback.
+- Sandbox-dependent operations fail closed when Docker is unavailable.
+- Consequently, Docker-based dynamic execution and sandboxed pytest verification should be evaluated using the local environment.
+
+This separation preserves the project's fail-closed execution design.
+
+---
+
+## 🔍 Key Features
+
+### 1. 🤖 AI-Powered Python Code Generation
+
+SecureCode AI integrates the Groq API to generate Python code from natural-language instructions.
+
+**Implementation highlights:**
+
+- Natural-language programming instructions.
+- Groq API integration.
+- `openai/gpt-oss-120b` model configuration.
+- LLM response processing.
+- Python code extraction.
+- Syntax validation.
+- Candidate code improvement support.
+
+The generated code is passed through subsequent analysis stages rather than being treated as automatically correct.
 
 ### 2. 🖼️ Multimodal Input Processing
 
-Work with code in three different ways:
+The application supports three input modes.
 
-| Input Mode | Functionality |
+| Input Mode | Description |
 |---|---|
-| 💬 Text Prompt | Describe a programming task in natural language. |
-| 📝 Paste Code | Submit existing Python code for analysis. |
-| 📸 Image Upload | Extract Python code from screenshots using OCR. |
+| Text Prompt | Generate Python code from natural-language instructions. |
+| Paste Code | Submit existing Python source code for analysis. |
+| Image Upload | Extract Python code from screenshots using OCR. |
 
-**OCR capabilities:**
-- Image validation and preprocessing.
+#### OCR-Based Code Extraction
+
+The image-processing workflow uses Tesseract OCR and image preprocessing techniques.
+
+Capabilities include:
+
+- Image validation.
+- Image preprocessing.
 - Light and dark screenshot handling.
-- Tesseract-based text extraction.
-- Indentation reconstruction using image coordinates.
-- Confidence checks and formatting warnings.
+- OCR-based text extraction.
+- Position-aware indentation reconstruction.
+- OCR confidence evaluation.
+- Formatting warnings.
+
+The extracted source can be reviewed before proceeding with code analysis.
 
 ### 3. 📦 Intelligent Dependency Analysis
 
-- Detects Python imports using Abstract Syntax Trees (AST).
-- Identifies standard-library and third-party dependencies.
-- Maps common Python imports to their PyPI package names.
-- Supports three dependency policies:
+SecureCode AI uses Python Abstract Syntax Trees (AST) to inspect import statements.
 
-| Policy | Purpose |
+**Key capabilities:**
+
+- Extracts imported Python modules.
+- Identifies standard-library imports.
+- Identifies third-party dependencies.
+- Maps common import names to their corresponding PyPI package names.
+- Identifies dependency requirements.
+- Applies configurable dependency policies.
+
+#### Dependency Policies
+
+| Policy | Description |
 |---|---|
 | `strict` | Applies strict dependency enforcement. |
-| `fallback` | Supports standard-library-based fallback handling. |
+| `fallback` | Supports configured standard-library-based fallback handling. |
 | `install` | Enables the configured dependency installation policy. |
 
-No silent dependency installation is performed.
+Dependency installation is controlled through the configured policy. The application does not perform silent dependency installation.
 
-### 4. 🔍 Static Code & Security Analysis
+### 4. 🔐 Static Security and Code Quality Analysis
 
-Analyze submitted code using:
+Static analysis examines source code without relying on successful runtime execution.
 
-- **Bandit** – Python security vulnerability detection.
-- **Pylint** – Code quality and potential programming issues.
-- **Semgrep** – Optional local static analysis using configured rules.
+SecureCode AI integrates the following tools:
 
-Additional capabilities:
-- Syntax validation of candidate fixes.
-- Static re-analysis after auto-fixes.
-- Security findings and quality reports.
+| Tool | Purpose |
+|---|---|
+| Bandit | Identifies common Python security issues. |
+| Pylint | Evaluates code quality and potential programming issues. |
+| Semgrep | Provides optional rule-based static analysis. |
+| Python AST | Supports structural inspection of Python source code. |
 
-### 5. 🐳 Isolated Docker Sandbox
+Additional implementation capabilities:
 
-Untrusted submitted code and generated pytest suites execute inside ephemeral Docker containers.
+- Static security findings.
+- Code quality reports.
+- Candidate fix syntax validation.
+- Static re-analysis after candidate corrections.
+- Consolidated analysis results.
 
-Security controls include:
+Semgrep is an optional local analysis component and its availability depends on the configured installation.
 
-- Non-root execution.
-- Disabled container networking.
-- Read-only root filesystem.
-- Dropped Linux capabilities.
-- No-new-privileges execution.
-- Bounded temporary storage.
-- Restricted execution time.
-- Bounded output capture.
-- Container cleanup after execution.
+### 5. 🐳 Docker-Based Isolated Code Execution
 
-<text>**Important:** If Docker sandbox execution is unavailable, the application does not fall back to executing submitted code directly on the host.</text>
+One of the central engineering components of SecureCode AI is its Docker-based execution sandbox.
 
-### 6. 🐞 Automated Debugging
+Submitted code and generated pytest suites can be executed inside temporary Docker containers rather than directly on the host environment.
 
-- Parses Python runtime tracebacks.
-- Explains errors in understandable language.
-- Identifies potential causes.
-- Suggests candidate fixes.
-- Supports re-execution and verification.
+#### Sandbox Security Controls
 
-### 7. 🧪 Automated Pytest Generation
+| Security Control | Implementation Purpose |
+|---|---|
+| Non-root execution | Runs sandbox processes without root privileges. |
+| Network isolation | Disables container networking. |
+| Read-only root filesystem | Prevents normal writes to the container root filesystem. |
+| Dropped capabilities | Reduces available Linux capabilities. |
+| No-new-privileges | Prevents privilege escalation through executable privilege mechanisms. |
+| Bounded temporary storage | Restricts temporary storage usage. |
+| Execution timeout | Limits execution duration. |
+| Output limits | Restricts captured execution output. |
+| Container cleanup | Removes temporary containers after execution. |
+| Fail-closed behaviour | Prevents direct host execution when sandboxing is unavailable. |
 
-- Generates normal, boundary, and error-oriented test cases.
-- Validates generated test syntax.
-- Executes tests inside the Docker sandbox.
-- Reports passed, failed, skipped, and errored tests.
+These controls reduce execution risks but do not guarantee complete protection against every possible attack.
 
-### 8. 📊 Unified Results & Reporting
+### 6. 🐞 Automated Debugging and Error Analysis
 
-The Streamlit interface presents:
+The debugging component processes runtime errors and generates explanations and candidate corrections.
 
-- Code execution status.
-- Static analysis findings.
-- Bandit and Semgrep results.
-- Pylint score.
+**Capabilities:**
+
+- Python traceback parsing.
+- Runtime error identification.
+- Error explanation.
+- Potential cause identification.
+- AI-assisted fix suggestions.
+- Re-execution support.
+- Verification status reporting.
+
+A suggested correction is treated as a candidate fix until it passes the configured verification process.
+
+### 7. 🧪 Automated Pytest Generation and Verification
+
+SecureCode AI integrates automated test generation to evaluate submitted code and candidate fixes.
+
+The test-generation workflow supports:
+
+- Normal test cases.
+- Boundary-oriented test cases.
+- Error-oriented test cases.
+- Generated test syntax validation.
+- Pytest execution inside the Docker sandbox.
+- Test result collection.
+
+#### Test Result Reporting
+
+The application reports relevant test outcomes, including:
+
+- Passed tests.
+- Failed tests.
+- Skipped tests.
+- Errored tests.
+
+**Verification principle:** A generated test passing does not mathematically prove that a program is correct. It provides evidence against the specific test cases executed.
+
+### 8. 📊 Unified Results and Reporting
+
+The Streamlit dashboard consolidates the results of the processing pipeline.
+
+The interface can present:
+
+- Input processing status.
+- Generated Python code.
+- Dependency analysis.
 - Missing dependencies.
-- Pytest execution results.
+- Bandit security findings.
+- Semgrep findings, when available.
+- Pylint score.
+- Runtime execution status.
 - Debugging explanations.
-- Verified and unverified fix statuses.
+- Generated pytest results.
+- Candidate fix status.
+- Verification outcomes.
 - Unified JSON report.
 
-**Verification principle:** A suggested fix is not automatically a verified fix. The application requires successful pytest verification before labelling a fix as verified.
+The reporting layer distinguishes between suggested improvements and fixes that have passed the configured verification process.
 
 ---
 
-## 🔄 How Does It Work?
+## 🔄 System Workflow
 
-The application follows a structured processing pipeline.
+SecureCode AI follows a multi-stage processing pipeline.
+
+### High-Level Workflow
 
 ```mermaid
 flowchart TD
-    A["👤 User Input"] --> B["Input Router"]
-    B --> C["AI Code Generation / OCR"]
-    C --> D["Dependency Analysis"]
-    D --> E["Static Security Analysis"]
-    E --> F["Dependency Policy Gate"]
-    F --> G["Docker Sandbox"]
-    G --> H["Runtime Analysis"]
-    H --> I["Automated Debugger"]
-    I --> J["Pytest Test Generator"]
-    J --> K["Sandboxed Test Execution"]
-    K --> L["Unified Report"]
-    L --> M["📊 Streamlit Dashboard"]
+    A["User Input"] --> B["Input Router"]
+
+    B --> C["Input Classification"]
+
+    C --> D["AI Code Generation"]
+    C --> E["Existing Python Code"]
+    C --> F["Image Processing / OCR"]
+
+    D --> G["Python Source"]
+    E --> G
+    F --> G
+
+    G --> H["Syntax Validation"]
+    H --> I["Dependency Analysis"]
+    I --> J["Static Security Analysis"]
+
+    J --> K["Dependency Policy Gate"]
+    K --> L["Docker Sandbox"]
+
+    L --> M["Runtime Analysis"]
+    M --> N["Automated Debugger"]
+
+    N --> O["Pytest Test Generator"]
+    O --> P["Sandboxed Test Execution"]
+
+    P --> Q["Verification Results"]
+    Q --> R["Unified Report Builder"]
+    R --> S["Streamlit Dashboard"]
 ```
 
-### Pipeline Explained
+### Pipeline Explanation
 
-| Step | Component | What happens? |
+| Stage | Component | Responsibility |
 |---|---|---|
-| 01 | Input Router | Identifies whether the input is a prompt, code, or image. |
-| 02 | Code Synthesis / OCR | Generates code using an LLM or extracts it from an image. |
-| 03 | Dependency Analysis | Identifies imported modules and dependencies. |
-| 04 | Static Analysis | Checks security and code quality. |
-| 05 | Policy Gate | Applies the selected dependency policy. |
-| 06 | Docker Sandbox | Executes code in an isolated environment. |
-| 07 | Debugger | Explains runtime errors and suggests fixes. |
-| 08 | Test Generator | Creates pytest test cases. |
-| 09 | Verification | Executes generated tests inside the sandbox. |
-| 10 | Report Builder | Consolidates results for the user interface. |
+| 01 | Input Router | Identifies the submitted input type. |
+| 02 | Code Synthesis | Generates Python code through the configured LLM. |
+| 03 | OCR Processor | Extracts source code from uploaded images. |
+| 04 | Syntax Validation | Checks Python source syntax. |
+| 05 | Dependency Analysis | Identifies imported modules and dependencies. |
+| 06 | Static Analysis | Checks security and code quality. |
+| 07 | Dependency Policy Gate | Applies the selected dependency policy. |
+| 08 | Docker Sandbox | Executes code in an isolated container when available. |
+| 09 | Runtime Analysis | Collects execution outcomes and errors. |
+| 10 | Debugger | Explains errors and suggests candidate corrections. |
+| 11 | Test Generator | Generates pytest test cases. |
+| 12 | Verification | Executes tests inside the sandbox when available. |
+| 13 | Report Builder | Consolidates pipeline outputs. |
+| 14 | Streamlit Dashboard | Displays the results. |
 
 ---
 
 ## 🏗️ System Architecture
 
-### Technology Stack
+The application is organized into modular components to separate input processing, code generation, analysis, execution, debugging, testing and reporting.
+
+### Architectural Components
+
+| Component | Responsibility |
+|---|---|
+| Streamlit Application | User interface and application interaction. |
+| Input Router | Input classification and routing. |
+| Code Synthesis | LLM-based Python code generation. |
+| LLM Core | Groq API communication. |
+| Image Processor | Image preprocessing and OCR. |
+| Dependency Manager | Python import and dependency inspection. |
+| Dependency Policy | Dependency enforcement and policy handling. |
+| Static Analysis | Security and quality analysis. |
+| Dynamic Analysis | Runtime execution orchestration. |
+| Sandbox Manager | Docker container configuration and lifecycle management. |
+| Debugger | Runtime error analysis and fix suggestions. |
+| Test Generator | Pytest test generation and execution orchestration. |
+| Report Builder | Consolidated reporting. |
+
+### Architecture Design Considerations
+
+The architecture follows several engineering principles:
+
+1. **Modularity:** Individual responsibilities are separated into modules.
+2. **Controlled execution:** Submitted code is routed through the sandbox mechanism.
+3. **Fail-closed behaviour:** Sandbox unavailability does not trigger direct host execution.
+4. **Separation of concerns:** AI generation and deterministic analysis are distinct stages.
+5. **Verification-aware reporting:** Suggested fixes and verified fixes are represented differently.
+6. **Testability:** External services and pipeline boundaries can be mocked for automated tests.
+
+---
+
+## 🛠️ Technology Stack
 
 | Category | Technologies |
 |---|---|
-| 💻 Programming Language | Python 3.12 |
-| 🎨 Frontend / UI | Streamlit |
-| 🧠 LLM Integration | Groq API, `openai/gpt-oss-120b` |
-| 🔎 Code Analysis | Python AST |
-| 🔐 Security Analysis | Bandit, Semgrep |
-| 📋 Code Quality | Pylint |
-| 🐳 Execution Isolation | Docker |
-| 🖼️ Image Processing | Pillow, Tesseract OCR, pytesseract |
-| 🧪 Testing | Pytest, Streamlit AppTest |
-| 🌐 HTTP Communication | HTTPX |
-| 🔧 Version Control | Git & GitHub |
+| Programming Language | Python 3.12 |
+| Frontend and User Interface | Streamlit |
+| LLM Integration | Groq API |
+| LLM Model | `openai/gpt-oss-120b` |
+| Code Structure Analysis | Python AST |
+| Security Analysis | Bandit, Semgrep |
+| Code Quality Analysis | Pylint |
+| Execution Isolation | Docker |
+| Image Processing | Pillow |
+| OCR | Tesseract, pytesseract |
+| Automated Testing | Pytest |
+| Streamlit Testing | Streamlit AppTest |
+| HTTP Communication | HTTPX |
+| Version Control | Git |
+| Source Code Hosting | GitHub |
+| CI | GitHub Actions |
+| Deployment | Streamlit Community Cloud |
 
-### 📁 Project Structure
+---
+
+## 📁 Project Structure
+
+The repository is organized into application modules, utilities, tests, documentation and deployment configuration.
 
 ```text
 securecode-ai/
 │
-├── app.py                       # Main Streamlit application
-├── Dockerfile.sandbox           # Docker sandbox image
-├── requirements.txt             # Core dependencies
-├── requirements-semgrep.txt     # Optional Semgrep dependencies
-├── pytest.ini                   # Pytest configuration
-├── .env.example                 # Environment variable template
+├── app.py
+│
+├── Dockerfile.sandbox
+├── requirements.txt
+├── requirements-semgrep.txt
+├── pytest.ini
+├── .env.example
 │
 ├── .github/
 │   └── workflows/
-│       └── ci.yml               # GitHub Actions CI
+│       └── ci.yml
 │
 ├── docs/
-│   ├── ARCHITECTURE.md          # Detailed system architecture
-│   ├── SECURITY.md              # Security model and limitations
-│   └── DEMO_GUIDE.md             # Technical demonstration guide
+│   ├── ARCHITECTURE.md
+│   ├── SECURITY.md
+│   └── DEMO_GUIDE.md
 │
 ├── modules/
-│   ├── code_synthesis.py        # AI code generation
-│   ├── debugger.py              # Debugging and fix suggestions
-│   ├── dynamic_analysis.py      # Docker execution
-│   ├── llm_core.py              # LLM communication
-│   ├── pipeline.py              # Pipeline orchestration
-│   ├── static_analysis.py       # Static security analysis
-│   └── test_generator.py        # Pytest generation and execution
+│   ├── code_synthesis.py
+│   ├── debugger.py
+│   ├── dynamic_analysis.py
+│   ├── llm_core.py
+│   ├── pipeline.py
+│   ├── static_analysis.py
+│   └── test_generator.py
 │
 ├── utils/
-│   ├── dependency_manager.py    # Import and dependency analysis
-│   ├── dependency_policy.py     # Dependency policy enforcement
-│   ├── image_processor.py       # OCR and image processing
-│   ├── input_router.py          # Input classification
-│   ├── report_builder.py        # Unified report generation
-│   └── sandbox.py               # Docker sandbox management
+│   ├── dependency_manager.py
+│   ├── dependency_policy.py
+│   ├── image_processor.py
+│   ├── input_router.py
+│   ├── report_builder.py
+│   └── sandbox.py
 │
-└── tests/                       # Unit, integration, UI and E2E tests
+└── tests/
+    └── Unit, integration, UI and related test modules
 ```
+
+### Important Files and Directories
+
+| File / Directory | Description |
+|---|---|
+| `app.py` | Main Streamlit application entry point. |
+| `Dockerfile.sandbox` | Defines the Docker sandbox image. |
+| `requirements.txt` | Core Python dependencies. |
+| `requirements-semgrep.txt` | Optional Semgrep dependencies. |
+| `.env.example` | Environment variable template. |
+| `.github/workflows/ci.yml` | GitHub Actions CI configuration. |
+| `docs/ARCHITECTURE.md` | Detailed architecture documentation. |
+| `docs/SECURITY.md` | Security model and limitations. |
+| `docs/DEMO_GUIDE.md` | Application demonstration guide. |
+| `modules/code_synthesis.py` | AI code generation. |
+| `modules/debugger.py` | Debugging and fix suggestions. |
+| `modules/dynamic_analysis.py` | Dynamic execution orchestration. |
+| `modules/llm_core.py` | LLM communication. |
+| `modules/pipeline.py` | Pipeline orchestration. |
+| `modules/static_analysis.py` | Static security and quality analysis. |
+| `modules/test_generator.py` | Pytest generation and execution. |
+| `utils/dependency_manager.py` | Import and dependency analysis. |
+| `utils/dependency_policy.py` | Dependency policy enforcement. |
+| `utils/image_processor.py` | OCR and image processing. |
+| `utils/input_router.py` | Input classification and routing. |
+| `utils/report_builder.py` | Unified report generation. |
+| `utils/sandbox.py` | Docker sandbox management. |
+| `tests/` | Automated test suite. |
 
 ---
 
-## ⚡ Getting Started
+## ⚡ Installation and Local Setup
 
-Follow these steps to run SecureCode AI locally.
+The hosted application is useful for exploring the interface. For complete functionality, including Docker-isolated execution and sandboxed pytest verification, use the local setup.
 
-### 📋 Prerequisites
+### Prerequisites
+
+Install the following tools before proceeding.
 
 | Requirement | Purpose |
 |---|---|
-| Python 3.12 | Run the application |
-| Git | Clone the repository |
+| Python 3.12 | Application runtime |
+| Git | Repository cloning and version control |
 | Docker Desktop | Isolated code execution |
-| Groq API Key | AI code generation |
+| Groq API key | LLM-powered code generation |
 | Tesseract OCR | Image-based code extraction |
 
-Docker is required for sandbox execution. Tesseract is required only for image uploads.
+**Platform note:** The commands below use Windows PowerShell for environment setup. Docker Desktop must be running before executing sandbox integration tests.
 
-### Step 1️⃣ — Clone the Repository
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/prasadnikam2005/securecode-ai.git
@@ -273,9 +558,9 @@ git clone https://github.com/prasadnikam2005/securecode-ai.git
 cd securecode-ai
 ```
 
-### Step 2️⃣ — Create a Virtual Environment
+### Step 2: Create a Virtual Environment
 
-**Windows PowerShell:**
+For Windows PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -283,23 +568,37 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-### Step 3️⃣ — Install Dependencies
+If PowerShell blocks script execution, configure an appropriate execution policy for your user account before activating the environment.
+
+### Step 3: Install Python Dependencies
+
+Upgrade pip:
 
 ```bash
 python -m pip install --upgrade pip
+```
 
+Install the core requirements:
+
+```bash
 python -m pip install -r requirements.txt
 ```
 
-### Step 4️⃣ — Configure Groq API
+Optional Semgrep dependencies can be installed separately when required:
 
-Create your local `.env` file:
+```bash
+python -m pip install -r requirements-semgrep.txt
+```
+
+### Step 4: Configure the Groq API
+
+Create a local `.env` file using the provided template:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Add your own API key:
+Add your own Groq API credentials:
 
 ```env
 GROQ_API_KEY=your_groq_api_key_here
@@ -307,47 +606,92 @@ GROQ_MODEL=openai/gpt-oss-120b
 GROQ_MAX_TOKENS=2048
 ```
 
-🔐 **Never upload your real API key to GitHub.** The `.env` file is intended to remain local.
+The values above are configuration examples. Use your own valid API key.
 
-### Step 5️⃣ — Build the Docker Sandbox
+**Security reminder:**
 
-Start Docker Desktop and verify the Docker engine:
+- Never commit your `.env` file.
+- Never publish API keys in source code.
+- Never share API keys in screenshots or public repositories.
+- Use Streamlit Secrets for cloud deployment.
+
+### Step 5: Verify Docker
+
+Start Docker Desktop.
+
+Verify that Docker is available:
 
 ```bash
 docker version
 ```
 
-Build the sandbox image:
+The command should display the Docker client and server information.
+
+### Step 6: Build the Sandbox Image
+
+From the repository root directory:
 
 ```bash
 docker build -f Dockerfile.sandbox -t securecode-sandbox:latest .
 ```
 
-### Step 6️⃣ — Launch the Application
+Verify that the image is available:
+
+```bash
+docker images
+```
+
+### Step 7: Install Tesseract OCR
+
+Tesseract is required for image-based source-code extraction.
+
+Install Tesseract OCR for your operating system and ensure its executable is accessible through the system PATH.
+
+Verify the installation:
+
+```bash
+tesseract --version
+```
+
+### Step 8: Launch SecureCode AI
+
+Run the Streamlit application:
 
 ```bash
 streamlit run app.py
 ```
 
-Open your browser:
+Open the following address in your browser:
 
-**http://localhost:8501**
+```text
+http://localhost:8501
+```
 
-🎉 SecureCode AI is now running locally.
+The local application is now ready to use, subject to the availability of its configured services and tools.
 
 ---
 
-## 🧑‍💻 Try It Yourself
+## 🧑‍💻 How to Use the Application
 
-Here are some example tasks to explore the application.
+SecureCode AI provides three primary input methods.
 
-### 💬 Example 1 — Generate Python Code
+### Method 1: Text Prompt
+
+Use this mode when you want to generate Python code from a natural-language description.
+
+Example:
 
 ```text
-Create a password hashing function using hashlib.
+Create a Python function that checks whether a given number is prime.
 ```
 
-### 📝 Example 2 — Analyze Existing Code
+The application uses the configured LLM to generate a Python implementation and proceeds with the available analysis stages.
+
+### Method 2: Paste Code
+
+Use this mode when you already have Python code.
+
+Example:
 
 ```python
 def greet(name: str) -> None:
@@ -356,131 +700,371 @@ def greet(name: str) -> None:
 greet("SecureCode")
 ```
 
-### 🔐 Example 3 — Security Analysis
+Submit the source code and inspect the available dependency, static analysis and execution results.
 
-Submit a Python program containing an unsafe `eval()` call and inspect the Bandit and optional Semgrep findings.
+### Method 3: Image Upload
 
-### 🐞 Example 4 — Debugging
+Use this mode when Python source code is available as a screenshot.
 
-Submit code containing a runtime error. Review the explanation, suggested fix, execution result, and pytest verification status.
+The image-processing component extracts text using OCR and attempts to reconstruct indentation using image coordinates.
 
-### 📸 Example 5 — Image-Based Code Extraction
+Review the extracted source carefully because OCR may introduce errors, particularly in:
 
-Upload a screenshot of Python code and inspect the extracted source, indentation, and OCR warnings.
-
-📖 For a complete walkthrough, see [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md).
+- Indentation.
+- Special characters.
+- Parentheses and brackets.
+- Quotes.
+- Similar-looking characters.
+- Operators and punctuation.
 
 ---
 
-## 🧪 Testing & Quality Checks
+## 🧪 Example Demonstrations
 
-Testing is an important part of SecureCode AI.
+The following examples illustrate different capabilities of the application.
 
-### Run Unit, Integration, and UI Tests
+### Example 1: Python Code Generation
 
-These tests run without requiring live Docker containers or API calls for the mocked external boundaries.
+**Input prompt:**
+
+```text
+Create a function that calculates the factorial of a number.
+Handle invalid negative inputs appropriately.
+```
+
+**What to inspect:**
+
+- Generated Python source.
+- Syntax validation.
+- Static analysis output.
+- Dependency analysis.
+- Available execution results.
+
+### Example 2: Existing Code Analysis
+
+**Input code:**
+
+```python
+def calculate_average(numbers):
+    return sum(numbers) / len(numbers)
+
+values = [10, 20, 30]
+
+print(calculate_average(values))
+```
+
+**What to inspect:**
+
+- Python source analysis.
+- Runtime behaviour.
+- Potential edge cases.
+- Debugging suggestions, if applicable.
+
+The example also provides an opportunity to examine what happens when an empty list is supplied.
+
+### Example 3: Security Analysis
+
+**Input code:**
+
+```python
+user_input = input("Enter an expression: ")
+
+result = eval(user_input)
+
+print(result)
+```
+
+**What to inspect:**
+
+- Bandit security findings.
+- Optional Semgrep findings.
+- Security explanations.
+- Candidate remediation suggestions.
+
+This example demonstrates why dynamically evaluating untrusted input can create security risks.
+
+### Example 4: Runtime Error and Debugging
+
+**Input code:**
+
+```python
+def calculate_average(numbers):
+    return sum(numbers) / len(numbers)
+
+print(calculate_average([]))
+```
+
+**Expected Python behaviour:**
+
+The program raises a `ZeroDivisionError` because the list is empty and its length is zero.
+
+**What to inspect:**
+
+- Runtime traceback.
+- Error explanation.
+- Suggested correction.
+- Re-execution result.
+- Test verification status.
+
+### Example 5: Image-Based Code Extraction
+
+Upload a screenshot containing a Python function.
+
+**What to inspect:**
+
+- OCR-extracted source.
+- Indentation reconstruction.
+- OCR confidence information.
+- Formatting warnings.
+- Extracted code before analysis.
+
+For a complete walkthrough, refer to [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md).
+
+---
+
+## 🐳 Docker Sandbox and Security
+
+SecureCode AI uses Docker-based isolation to execute submitted code and generated test suites in a controlled environment.
+
+### Sandbox Configuration
+
+The sandbox applies several execution restrictions:
+
+| Configuration | Security Purpose |
+|---|---|
+| Non-root user | Reduces privileges available to executed processes. |
+| `--network=none` | Disables container networking. |
+| `--read-only` | Restricts writes to the container root filesystem. |
+| Dropped capabilities | Reduces Linux kernel capabilities. |
+| `no-new-privileges` | Prevents privilege escalation through supported mechanisms. |
+| Bounded tmpfs | Restricts temporary storage. |
+| Execution timeout | Limits the duration of code execution. |
+| Output limits | Restricts captured output. |
+| Automatic cleanup | Removes temporary execution containers. |
+
+### Fail-Closed Execution
+
+The application follows a fail-closed approach.
+
+If the Docker sandbox cannot be started or is unavailable, submitted code is not executed directly on the host as a fallback.
+
+This is particularly important in the Streamlit Cloud deployment, where a Docker daemon is not available.
+
+### Security Boundaries
+
+Docker isolation reduces risk, but it is not an absolute security guarantee.
+
+The following remain important trust boundaries:
+
+- Host operating system.
+- Docker daemon and runtime.
+- Container image and installed dependencies.
+- Application source code.
+- External LLM provider.
+- API credentials and configuration.
+- Operating-system and Docker vulnerabilities.
+
+SecureCode AI is an engineering demonstration project, not a hardened public code-execution service.
+
+For more details, see [`docs/SECURITY.md`](docs/SECURITY.md).
+
+---
+
+## 🧪 Testing and Verification
+
+Automated testing is used to validate the application's modules, execution behaviour and integration boundaries.
+
+### 1. Run Non-Docker Tests
+
+Run the tests that do not require Docker integration:
 
 ```bash
 python -m pytest -m "not docker" -q
 ```
 
-### Run Docker Integration Tests
+The relevant external service boundaries are mocked where appropriate.
 
-Requires Docker Desktop and the built sandbox image.
+### 2. Run Docker Integration Tests
+
+Docker Desktop and the sandbox image must be available.
 
 ```bash
 python -m pytest -m docker -v
 ```
 
-### Run Python Compilation Checks
+### 3. Run Python Compilation Checks
 
 ```bash
 python -m py_compile app.py modules/*.py utils/*.py tests/*.py
 ```
 
-### Run Bandit Security Checks
+### 4. Run Bandit Security Checks
 
 ```bash
 python -m bandit -q -r app.py modules utils -lll
 ```
 
-### ✅ Verification Evidence
+### 5. Run the Complete Test Suite
+
+```bash
+python -m pytest -v
+```
+
+The complete test suite may include Docker-dependent tests and therefore requires the appropriate local environment.
+
+### Verification Evidence
 
 The following results were obtained during local project verification:
 
-| Verification | Result |
+| Verification Area | Observed Result |
 |---|---|
-| Non-Docker Test Suite | 240 passed |
-| Docker Integration Tests | 8 passed |
-| Groq API Connectivity | Successfully tested |
+| Non-Docker test suite | 240 passed |
+| Docker integration tests | 8 passed |
+| Groq API connectivity | Successfully tested |
 | Bandit | Real tool execution tested |
 | Pylint | Real tool execution tested |
 | Semgrep | Local installation tested |
 | Tesseract OCR | Real OCR execution tested |
-| Docker Isolation | Security controls tested |
+| Docker isolation | Security controls tested |
 | GitHub Actions PR CI | Passed |
 
-**Testing boundaries:**
+### Testing Environment and Boundaries
 
-- Streamlit UI tests use `AppTest` and mocked pipeline payloads, not browser-native DOM automation.
-- Optional Semgrep clean-room dependency installation remains unverified because of a PyPI download error during local testing.
-- Docker integration verification was performed using Windows Docker Desktop with its Linux container engine.
-- Generated tests provide useful verification evidence but cannot mathematically guarantee program correctness.
+The verification results should be interpreted in the context of the environment in which they were obtained.
+
+- Non-Docker tests were executed locally.
+- Docker integration tests were executed using Windows Docker Desktop with its Linux container engine.
+- Streamlit UI testing used Streamlit AppTest and mocked pipeline payloads.
+- Browser-native DOM end-to-end automation was not completed.
+- Optional Semgrep clean-room dependency installation remained unverified because of a PyPI download error during local testing.
+- Groq connectivity was tested separately from the cloud deployment configuration.
+- Generated pytest cases provide useful verification evidence but cannot guarantee complete program correctness.
+- Docker sandbox execution was verified locally; it is not available in the Streamlit Cloud environment.
+
+These distinctions are important when interpreting test results and deployment capabilities.
 
 ---
 
-## 🔐 Security Model & Limitations
+## ☁️ Cloud Deployment Architecture
 
-SecureCode AI applies multiple security controls before and during code execution.
+SecureCode AI is hosted using Streamlit Community Cloud and connected to its GitHub repository.
 
-### Security Controls
+### Deployment Configuration
 
-- Non-root container execution.
-- Disabled container networking.
-- Read-only container root filesystem.
-- Dropped Linux capabilities.
-- No-new-privileges configuration.
-- Bounded temporary storage.
-- Execution timeouts.
-- Restricted output capture.
-- Automatic container cleanup.
-- No direct host-execution fallback.
+```text
+GitHub Repository
+       |
+       v
+prasadnikam2005/securecode-ai
+       |
+       v
+Branch: main
+       |
+       v
+Streamlit Community Cloud
+       |
+       v
+app.py
+       |
+       v
+Streamlit Application
+       |
+       +---- Groq API
+       |
+       +---- Input Processing
+       |
+       +---- Static Analysis
+       |
+       +---- Reporting
+```
 
-### ⚠️ Important Security Note
+### Environment Variables and Secrets
 
-Docker isolation reduces execution risk but does not eliminate every possible security threat.
+The cloud application uses Streamlit Secrets for sensitive configuration.
 
-The host operating system, Docker daemon, application dependencies, and external LLM service remain trust boundaries.
+Expected configuration keys:
 
-This project is intended for local engineering demonstration and learning, not as a hardened production code-execution service.
+```toml
+GROQ_API_KEY = "your_groq_api_key"
+GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_MAX_TOKENS = "2048"
+```
 
-For the full security model, see [`docs/SECURITY.md`](docs/SECURITY.md).
+Use valid credentials in the Streamlit Cloud Secrets interface. Never add actual credentials to this README or the public repository.
+
+### Deployment Limitations
+
+Streamlit Community Cloud does not provide the Docker daemon required by the project's sandbox architecture.
+
+Therefore:
+
+- The application interface can be hosted.
+- LLM integration depends on valid secrets and external API availability.
+- Static analysis depends on installed tools.
+- OCR depends on Tesseract availability.
+- Docker-isolated execution is unavailable.
+- Sandboxed pytest execution is unavailable.
+- The application must retain its fail-closed behaviour.
+
+For complete execution and sandbox verification, use the local setup.
+
+---
+
+## ⚠️ Known Limitations
+
+The following limitations are relevant to the current implementation.
+
+| Area | Limitation |
+|---|---|
+| Cloud execution | Docker sandbox execution is unavailable on Streamlit Community Cloud. |
+| Test execution | Sandboxed pytest execution requires a local Docker environment. |
+| OCR | Extraction quality depends on image clarity and formatting. |
+| LLM output | Generated code may contain logical or implementation errors. |
+| Static analysis | Tool findings depend on the installed tools and configured rules. |
+| Semgrep | Optional clean-room dependency installation was not fully verified. |
+| Automated tests | Generated tests do not prove formal correctness. |
+| UI testing | Browser-native DOM automation was not completed. |
+| Security | Docker isolation reduces risk but does not eliminate all threats. |
+| Production readiness | The application is not designed as a hardened multi-user production execution service. |
+
+These limitations are documented to distinguish demonstrated functionality from capabilities that remain environment-dependent or unverified.
+
+---
+
+## 🚀 Future Enhancements
+
+The following improvements are potential future development directions:
+
+- [ ] Multi-file Python project analysis.
+- [ ] Dependency graph visualization.
+- [ ] Multi-language code generation and analysis.
+- [ ] Configurable container dependency profiles.
+- [ ] Test coverage analysis.
+- [ ] Test quality scoring.
+- [ ] Mutation testing integration.
+- [ ] Exportable HTML and PDF reports.
+- [ ] Persistent local execution history.
+- [ ] Browser-level end-to-end UI automation.
+- [ ] Additional static analysis integrations.
+- [ ] Improved OCR accuracy and code reconstruction.
 
 ---
 
 ## 📚 Additional Documentation
 
-Want to understand the implementation in more detail?
+The repository includes separate technical documentation for deeper implementation details.
 
-| Documentation | What you will learn |
+| Document | Description |
 |---|---|
-| 🏗️ [Architecture](docs/ARCHITECTURE.md) | Internal architecture, pipeline, modules, and verification states. |
-| 🔐 [Security](docs/SECURITY.md) | Docker isolation, security controls, and limitations. |
-| 🎬 [Demo Guide](docs/DEMO_GUIDE.md) | A guided 5–7 minute technical demonstration. |
+| [Architecture Documentation](docs/ARCHITECTURE.md) | Detailed architecture, component responsibilities, pipeline design and verification states. |
+| [Security Documentation](docs/SECURITY.md) | Docker sandbox configuration, security controls, execution restrictions and limitations. |
+| [Demo Guide](docs/DEMO_GUIDE.md) | Guided application walkthrough, demonstration scenarios, local setup and cloud-versus-local behaviour. |
 
----
+### Useful Links
 
-## 🚀 Future Improvements
-
-The following improvements are planned:
-
-- [ ] Multi-file project analysis and dependency graphs.
-- [ ] Multi-language code generation and analysis.
-- [ ] Configurable container dependency profiles.
-- [ ] Test quality scoring, coverage, and mutation testing.
-- [ ] Exportable HTML/PDF reports.
-- [ ] Persistent local execution history.
-- [ ] Browser-level end-to-end UI automation.
+- **Live Application:** https://securecode-ai-3mrnr5hapmjstxniau6u5a.streamlit.app/
+- **GitHub Repository:** https://github.com/prasadnikam2005/securecode-ai
+- **GitHub Issues:** https://github.com/prasadnikam2005/securecode-ai/issues
 
 ---
 
@@ -491,19 +1075,24 @@ The following improvements are planned:
 Computer Science Engineering  
 Artificial Intelligence & Machine Learning
 
-- 🐙 GitHub: [@prasadnikam2005](https://github.com/prasadnikam2005)
-- 🚀 Project Repository: [SecureCode AI](https://github.com/prasadnikam2005/securecode-ai)
+- GitHub Profile: [@prasadnikam2005](https://github.com/prasadnikam2005)
+- Project Repository: [SecureCode AI](https://github.com/prasadnikam2005/securecode-ai)
+- Live Application: [SecureCode AI — Streamlit Cloud](https://securecode-ai-3mrnr5hapmjstxniau6u5a.streamlit.app/)
 
 ---
 
 <p align="center">
 
-### 💡 Generate Code. Analyze Risks. Verify Results.
+## 💡 Generate Code. Analyze Risks. Verify Results.
 
-**SecureCode AI — Building safer AI-assisted software engineering workflows.**
+**SecureCode AI**
+
+*Exploring safer and more reliable AI-assisted software engineering workflows.*
 
 </p>
 
 ---
 
-<sub>Built as an engineering and portfolio project exploring Generative AI, Python software engineering, static security analysis, Docker isolation, and automated testing.</sub>
+<p align="center">
+<sub>Developed as a personal engineering and portfolio project exploring Generative AI, Python software engineering, static security analysis, Docker-based execution isolation, automated debugging and software testing.</sub>
+</p>
