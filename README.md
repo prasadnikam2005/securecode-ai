@@ -2,6 +2,8 @@
 
 Multimodal LLM-driven Python code synthesis, dependency-policy enforcement, static analysis, fail-closed Docker sandbox execution, automated debugging, and pytest verification framework.
 
+> **Core engineering principle:** Use LLMs for synthesis and reasoning, and rely on deterministic static analyzers, container isolation, and sandboxed pytest execution as evidence rather than trusting generated code or fixes blindly.
+
 ---
 
 ## 1. Project Purpose & Intended Users
@@ -28,12 +30,12 @@ SecureCode AI demonstrates how LLM-assisted coding workflows can be paired with 
    - Runs **Bandit**, **Pylint**, and **offline local Semgrep** (when installed) in allowlisted subprocess environments without exposing `GROQ_API_KEY`.
    - Syntax-validates auto-fixes for security/style issues and triggers **static re-analysis** after fixes.
 4. **Fail-Closed Docker Sandbox (`utils/sandbox.py`, `modules/dynamic_analysis.py`):**
-   - Executes untrusted Python code and `pytest` suites strictly inside ephemeral non-root Docker containers (`--network=none`, `--read-only`, `--cap-drop=ALL`, bounded `tmpfs`, bounded output capture). Never falls back to host execution.
+   - Executes untrusted Python code (`10s` default timeout) and `pytest` suites (`30s` default timeout) strictly inside ephemeral non-root Docker containers (`--network=none`, `--read-only`, `--cap-drop=ALL`, bounded `tmpfs`, bounded output capture). Never falls back to host execution.
 5. **Debugger & Verification Contract Semantics (`modules/debugger.py`, `modules/test_generator.py`):**
    - Parses Python tracebacks, generates plain-English explanations, proposes syntax-validated fixes, and distinguishes **suggested**, **executed**, **ambiguous/unconfirmed**, and **pytest-verified** fixes.
    - Generates normal, boundary, and error pytest tests and requires pytest verification before marking any fix `verified`.
 6. **Honest Streamlit UI & Unified Reporting (`app.py`, `utils/report_builder.py`):**
-   - Clearly separates **Code Executed in Sandbox: Yes/No**, **Static Analysis Findings**, **AI/LLM Service Errors**, **OCR Formatting Warnings**, and **Verified vs. Unverified Fixes** across six interactive tabs plus a downloadable/expandable report JSON.
+   - Displays **Code Executed in Sandbox: Yes/No**, **Static Analysis Findings**, **AI/LLM Service Errors**, **OCR Formatting Warnings**, **Verified vs. Unverified Fixes**, overview metrics (`Static Issues`, `Bandit Issues`, `Semgrep Findings`, `Pylint Score`, `Pytest Passed/Failed/Skipped/Errors`, `Missing Dependencies`, `Static Analysis Status`), six interactive tabs, and an expandable unified JSON report.
 
 ---
 
@@ -59,7 +61,7 @@ Streamlit UI (app.py)
 ## 4. Technology Stack
 
 - **Frontend / UI:** Streamlit `1.41.1`
-- **LLM Client & HTTP:** `groq==0.37.1`, `httpx==0.28.1`, `python-dotenv==1.2.2`
+- **LLM Client & HTTP:** `groq==0.37.1`, `httpx==0.28.1`, `python-dotenv==1.2.2` (default model `openai/gpt-oss-120b`)
 - **OCR & Imaging:** `Pillow==11.1.0`, `pytesseract==0.3.13`, Tesseract OCR binary
 - **Static Analysis:** `bandit==1.9.4`, `pylint==4.0.5`, optional local `semgrep==1.162.0`
 - **Testing & Sandbox:** `pytest==9.0.3`, Docker Engine (`Dockerfile.sandbox` pinned `python:3.12-slim-bookworm`)
@@ -106,14 +108,20 @@ mywebride-securecode/
 
 ## 6. Installation & Setup on Windows
 
-Commands below target **Windows PowerShell** with **Python 3.12**:
+Prerequisites: Python 3.12 (`python --version`), Git (`git --version`), Docker Desktop (Linux containers), and optionally Tesseract OCR (`tesseract --version`).
+
+Commands below target **Windows PowerShell**:
 
 ```powershell
-# 1. Create and activate a virtual environment
+# 1. Clone and enter the repository
+git clone https://github.com/prasadnikam2005/securecode-ai.git
+cd securecode-ai
+
+# 2. Create and activate a virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 2. Install core pinned dependencies
+# 3. Install core pinned dependencies
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
@@ -194,13 +202,25 @@ python -m pip install -r requirements.txt -r requirements-semgrep.txt
 
 ---
 
-## 11. Running the Streamlit Application
+## 11. Running the Streamlit Application & Example Workflows
 
 ```powershell
 streamlit run app.py
 ```
 
-Open `http://localhost:8501`. Select **Text Prompt**, **Paste Code**, or **Image Upload**, choose **Dependency Policy** (`fallback` or `strict`), and click **Run SecureCode Pipeline**. See [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for a guided 5–7 minute walkthrough.
+Open `http://localhost:8501`. Choose an input mode, select **Dependency Policy** (`fallback` or `strict`), and click **Run SecureCode Pipeline**:
+
+- **Text Prompt example:** `Create a password hashing function using hashlib`
+- **Paste Code example:**
+  ```python
+  def greet(name: str) -> None:
+      print("Hello", name)
+
+  greet("SecureCode")
+  ```
+- **Image Upload tips:** Use high-resolution, single-window monospaced code screenshots (light or dark background) with minimal background clutter, and review extracted code/warnings before relying on results.
+
+See [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for a guided 5–7 minute demonstration script.
 
 ---
 
@@ -250,10 +270,10 @@ python -m bandit -q -r app.py modules utils -lll
   - Live Docker sandbox integration tests (`pytest -m docker`: non-root UID `65534`, `--network=none`, `--read-only`, `noexec` tmpfs, timeout kill, cleanup, 64 KiB output cap) against Windows Docker Desktop.
   - Real Groq API connectivity, real Bandit, real Pylint, real global Semgrep `1.162.0`, real Tesseract `5.5.3` OCR, bytecode compilation, and Bandit high-severity scan.
 - **Tested with mocks:**
-  - Streamlit UI component tests (`tests/test_app_ui.py`) and end-to-end UI error/session-state tests use `streamlit.testing.v1.AppTest` with mocked pipeline payloads rather than a headless Chromium browser suite.
+  - Streamlit UI component tests (`tests/test_app_ui.py`, `tests/test_app_smoke.py`) and end-to-end UI error/session-state tests use `streamlit.testing.v1.AppTest` with mocked pipeline payloads rather than a headless Chromium browser suite.
   - Unit tests in `tests/test_llm_core.py`, `tests/test_debugger.py`, `tests/test_test_generator.py`, and `tests/test_pipeline.py` isolate LLM HTTP calls and Docker calls cleanly.
 - **Not verified:**
-  - Remote execution of `.github/workflows/ci.yml` on GitHub-hosted Ubuntu runners (no git push has been executed).
+  - Remote execution of `.github/workflows/ci.yml` on GitHub-hosted Ubuntu runners.
   - Clean-room isolated PyPI install of `requirements-semgrep.txt` (blocked by upstream PyPI download error during local check).
   - Multi-user concurrent deployment, HTTPS/auth reverse-proxying, or browser-native DOM E2E automation.
 - **Known limitations:**
@@ -272,3 +292,21 @@ Expected locations once captured locally under `docs/screenshots/`:
 - `docs/screenshots/04_static_analysis_eval.png` — Static Analysis tab showing Bandit/Pylint findings on vulnerable code (`eval`)
 - `docs/screenshots/05_debugger_verification.png` — Debugger explanation and unverified vs. verified fix status
 - `docs/screenshots/06_ocr_image_upload.png` — Image Upload OCR extraction and formatting notes
+
+---
+
+## 16. Future Improvements
+
+- [ ] Multi-file project and dependency graph analysis
+- [ ] Multi-language execution and analyzer profiles beyond Python
+- [ ] Configurable, curated container dependency profiles
+- [ ] Test quality scoring and mutation/coverage metrics
+- [ ] Exportable HTML/PDF reports and persistent local run history
+- [ ] Browser-level end-to-end UI test automation
+
+---
+
+## Author & License
+
+- **Author:** Prasad Nikam — Computer Science Engineering (Artificial Intelligence & Machine Learning), GitHub: `https://github.com/prasadnikam2005`
+- **License:** Provided as an engineering/portfolio demonstration project; add a formal open-source license file before external redistribution.
