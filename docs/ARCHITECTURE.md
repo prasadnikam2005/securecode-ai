@@ -1,6 +1,8 @@
-# Architecture — SecureCode AI
+# SecureCode AI — Architecture
 
-## 1. Execution Flow
+## 1. System Workflow
+
+SecureCode AI follows a modular pipeline integrating AI-powered code generation, input processing, dependency analysis, static analysis, Docker-based execution, debugging and automated verification.
 
 ```mermaid
 flowchart TD
@@ -37,55 +39,205 @@ flowchart TD
     Report --> UI
 ```
 
----
-
 ## 2. Module Responsibilities
 
-| Component | Path | Responsibility |
-| :--- | :--- | :--- |
-| **Streamlit UI** | `app.py` | Renders sidebar inputs, honest status banners, execution/verification flags, sanitized error summaries, 6 detail tabs, and raw JSON report. Tracks `active_mode` to clear stale state on mode switches. |
-| **Input Router** | `utils/input_router.py` | Normalizes inputs into `TEXT_PROMPT`, `CODE_INPUT`, `IMAGE_UPLOAD`, `EMPTY`, or `UNKNOWN`. Handles short prompts (`quicksort`), keyword-rich prompts, and indented pasted code without dropping leading indentation. |
-| **OCR Processor** | `utils/image_processor.py` | Validates streams/extensions/formats, normalizes light vs dark luminance, upscales small captures, reads Tesseract `image_to_string` + `image_to_data`, computes real mean word confidence, reconstructs monospaced indentation when positional evidence is reliable, or emits explicit formatting warnings. |
-| **LLM Core** | `modules/llm_core.py` | Validates `GROQ_API_KEY` (never leaking secrets), enforces timeouts/retries, sanitizes API/network exceptions, wraps untrusted text in `<untrusted_data>` delimiters, and returns structured `LLMResponse` payloads. |
-| **Code Synthesis** | `modules/code_synthesis.py` | Generates Python code via `llm_core`, extracts code from markdown fences safely (including unclosed/multi-fence blocks), enforces AST syntax validation, and provides bounded security/style `fix_code_with_metadata()`. |
-| **Dependency Manager & Policy** | `utils/dependency_manager.py`, `utils/dependency_policy.py` | Parses imports via `ast.parse()` (never executing code), checks `sys.stdlib_module_names`, maps common imports (`PIL`, `cv2`, `yaml`, `sklearn`, `bs4`), and enforces `strict`, `fallback` (stdlib rewrite), and `install` policies without automatic host/sandbox `pip install`. |
-| **Static Analysis** | `modules/static_analysis.py` | Runs Bandit, Pylint, and offline local Semgrep (when available) with sanitized environments and reports structured per-tool statuses (`success`, `partial`, `error`, `skipped`). |
-| **Docker Sandbox & Dynamic Analysis** | `utils/sandbox.py`, `modules/dynamic_analysis.py` | Runs fail-closed Docker preflight (`--pull=never`), stages `/input` (`:ro`) via `O_NOFOLLOW` + `fstat()` into ephemeral `tmpfs` `/workspace` and `/tmp`, runs non-root (`65534:65534`) with `--network=none`, `--read-only`, `--cap-drop=ALL`, resource caps, timeouts, and `65,536`-byte output limits. Never falls back to host subprocesses. |
-| **Debugger** | `modules/debugger.py` | Parses Python tracebacks, generates plain-English explanations, proposes syntax-checked candidate fixes, detects unconfirmed boundary defaults (`assess_fix_contract`, `has_explicit_boundary_contract`), and preserves original code when fixes are invalid or ambiguous. |
-| **Test Generator** | `modules/test_generator.py` | Generates normal/boundary/error pytest suites honoring optional `expected_behavior` and `fix_rationale`, validates test syntax via `ast.parse`, and executes pytest inside the Docker sandbox. |
-| **Pipeline & Report Builder** | `modules/pipeline.py`, `utils/report_builder.py` | Orchestrates the end-to-end single-pass pipeline, enforces verification state transitions, and builds unified `ReportSchema` / Streamlit dictionaries. |
+| Component | Source Path | Responsibility |
+|---|---|---|
+| Streamlit UI | `app.py` | Handles user input, application state, execution status, verification results and reports. |
+| Input Router | `utils/input_router.py` | Classifies text prompts, pasted code and image uploads into normalized input types. |
+| OCR Processor | `utils/image_processor.py` | Performs image validation, preprocessing, Tesseract extraction, confidence calculation and indentation reconstruction. |
+| LLM Core | `modules/llm_core.py` | Handles Groq API communication, credential validation, retries, timeouts and sanitized errors. |
+| Code Synthesis | `modules/code_synthesis.py` | Generates Python code, extracts LLM responses and validates candidate source using AST parsing. |
+| Dependency Manager | `utils/dependency_manager.py` | Identifies Python imports using AST and maps third-party imports to package names. |
+| Dependency Policy | `utils/dependency_policy.py` | Enforces `strict`, `fallback` and `install` policies without automatic `pip install`. |
+| Static Analysis | `modules/static_analysis.py` | Executes Bandit, Pylint and optional local Semgrep analysis. |
+| Docker Sandbox | `utils/sandbox.py` | Manages secure input staging, Docker restrictions, execution limits and container cleanup. |
+| Dynamic Analysis | `modules/dynamic_analysis.py` | Coordinates sandboxed code execution and captures runtime results. |
+| Debugger | `modules/debugger.py` | Analyzes tracebacks, suggests candidate fixes and detects ambiguous boundary behaviour. |
+| Test Generator | `modules/test_generator.py` | Generates, validates and executes pytest test cases inside Docker. |
+| Pipeline | `modules/pipeline.py` | Orchestrates processing stages and manages verification states. |
+| Report Builder | `utils/report_builder.py` | Generates unified `ReportSchema` and Streamlit-compatible reports. |
+
+## 3. Input Processing and Data Flow
+
+The `route_input()` function prioritizes inputs in the following order:
+
+1. Explicit `code_input`.
+2. `image_input`.
+3. `text_prompt`.
+
+Supported normalized input types:
+
+- `TEXT_PROMPT`
+- `CODE_INPUT`
+- `IMAGE_UPLOAD`
+- `EMPTY`
+- `UNKNOWN`
+
+**Processing paths:**
+
+- **Text Prompt:** Sent to the Groq LLM through code synthesis. Generated Python source is extracted and syntax-validated.
+- **Paste Code:** Routed directly to the common `_run_code_pipeline()` processing path.
+- **Image Upload:** Processed through `image_to_code_candidate()` using Tesseract OCR and positional indentation reconstruction.
+
+OCR output is passed through `routed.normalized_text`. Confidence information and formatting warnings are propagated through `ReportSchema.notes` to the Streamlit interface.
+
+Invalid Python syntax is rejected through AST validation before dynamic execution.
+
+Dependency policy evaluation checks missing modules before static-analysis auto-fixing. In `fallback` mode, unresolved dependencies after the fallback rewrite result in `dependency_blocked`.
+
+## 4. Dependency and Static Analysis
+
+### Dependency Analysis
+
+The dependency manager uses:
+
+- `ast.parse()` for import extraction.
+- `sys.stdlib_module_names` for standard-library identification.
+- Import-to-package mapping for common third-party libraries.
+
+Examples:
+
+| Import | Package |
+|---|---|
+| `PIL` | Pillow |
+| `cv2` | opencv-python |
+| `yaml` | PyYAML |
+| `sklearn` | scikit-learn |
+| `bs4` | beautifulsoup4 |
+
+### Static Analysis
+
+| Tool | Purpose |
+|---|---|
+| Bandit | Python security vulnerability detection. |
+| Pylint | Code quality and programming issue analysis. |
+| Semgrep | Optional local rule-based static analysis. |
+
+Static-analysis results use structured statuses: `success`, `partial`, `error` and `skipped`.
+
+Candidate auto-fixes undergo syntax validation and static re-analysis before being considered further.
+
+## 5. Docker Sandbox
+
+Submitted Python code and generated pytest suites are executed inside ephemeral Docker containers.
+
+### Security Controls
+
+| Control | Implementation |
+|---|---|
+| Non-root execution | UID/GID `65534:65534` |
+| Network isolation | `--network=none` |
+| Read-only root filesystem | `--read-only` |
+| Capability restriction | `--cap-drop=ALL` |
+| Privilege escalation protection | `no-new-privileges` |
+| Input protection | Read-only `/input` mount |
+| Temporary storage | Ephemeral `/workspace` and `/tmp` tmpfs |
+| Input staging | `O_NOFOLLOW` and `fstat()` |
+| Output restriction | 65,536-byte capture limit |
+| Execution control | Resource limits and timeouts |
+| Cleanup | Container termination and removal |
+
+Docker preflight uses `--pull=never` and blocks execution if the Docker daemon or required `securecode-sandbox:latest` image is unavailable.
+
+**Fail-closed behaviour:** The application never falls back to executing submitted code through host subprocesses. When Docker is unavailable, execution is blocked and sandbox-dependent pytest execution is skipped.
+
+## 6. Debugging and Fix Verification
+
+The debugger parses runtime tracebacks, generates explanations and proposes syntax-validated candidate fixes.
+
+It uses `assess_fix_contract()` and `has_explicit_boundary_contract()` to identify unresolved behavioural ambiguity.
+
+### Verification Lifecycle
+
+| Status | Meaning |
+|---|---|
+| `suggested_unverified` | Candidate passed syntax validation but has not been verified through execution and testing. |
+| `suggested_failed_execution` | Candidate failed sandbox re-execution. |
+| `executed_pending_tests` | Candidate executed successfully and awaits pytest verification. |
+| `executed_ambiguous_unverified` | Tests passed, but unresolved behavioural ambiguity prevents verification. |
+| `executed_failed_tests` | Candidate failed generated pytest checks. |
+| `verified_by_execution` | Candidate passed sandbox execution and pytest checks without unresolved ambiguity. |
+
+A candidate is marked `verified=True` only when:
+
+1. Syntax validation succeeds.
+2. Docker sandbox re-execution succeeds.
+3. Generated pytest execution succeeds.
+4. `pytest_result["status"] == "success"`.
+5. No unresolved ambiguity remains.
+
+If a candidate fails execution, testing or ambiguity assessment, the original code is preserved as required by the verification workflow.
+
+## 7. Automated Test Generation
+
+The test generator uses the LLM Core to generate:
+
+- Normal test cases.
+- Boundary-condition test cases.
+- Error-oriented test cases.
+
+Optional `expected_behavior` and `fix_rationale` provide additional context.
+
+Generated test syntax is validated using `ast.parse()` before pytest execution inside the Docker sandbox.
+
+Test outcomes include passed, failed, skipped and errored tests. Passing generated tests provides verification evidence for the tested cases, not formal proof of program correctness.
+
+## 8. Reporting and UI Integration
+
+The pipeline and report builder generate unified `ReportSchema` and Streamlit-compatible report dictionaries.
+
+The interface presents:
+
+- Execution and pipeline statuses.
+- Static analysis findings.
+- Dependency information.
+- Debugging explanations.
+- Fix verification results.
+- OCR warnings.
+- Six detail tabs.
+- Raw JSON reports.
+
+The UI tracks `active_mode` to clear stale state when users switch input modes.
+
+Processing failures, execution failures and verification failures are reported separately.
+
+## 9. Failure Handling
+
+| Condition | Pipeline Status | Behaviour |
+|---|---|---|
+| Missing or invalid Groq API key / API failure during text generation | `error` | Stops before code generation and reports a sanitized error. |
+| Groq failure during runtime debugging | `execution_failed` | Preserves the original execution error; no fabricated fix is applied. |
+| Unresolved dependencies | `dependency_blocked` | Blocks execution and provides manual installation guidance. |
+| Docker unavailable or sandbox image missing | `sandbox_unavailable` | Blocks execution and skips sandboxed pytest. |
+| Execution exceeds timeout | `timeout` | Terminates and removes the container. |
+| Generated pytest fails or encounters collection errors | `test_failed` | Rejects the candidate fix and preserves the original code. |
+
+## 10. Security Considerations
+
+The architecture combines application-level validation, static analysis and Docker isolation to reduce execution risks.
+
+Key considerations:
+
+- Untrusted source code is not executed directly on the host.
+- LLM credentials are validated without exposing secrets.
+- External API errors are sanitized.
+- Docker execution uses restricted privileges and filesystem access.
+- Candidate fixes require execution and test verification.
+- Ambiguous corrections are not promoted to verified status.
+
+Docker isolation reduces execution risk but does not eliminate all security threats. The project is intended for local engineering demonstration and learning, not as a hardened production multi-tenant code-execution service.
+
+## 11. Related Documentation
+
+- [Project Overview](../README.md)
+- [Security Documentation](SECURITY.md)
+- [Demo Guide](DEMO_GUIDE.md)
+
+**Live Application:** https://securecode-ai-3mrnr5hapmjstxniau6u5a.streamlit.app/
+
+**GitHub Repository:** https://github.com/prasadnikam2005/securecode-ai
 
 ---
 
-## 3. Data Flow & OCR Integration
-
-1. **Input Ingestion:** `route_input()` prioritizes explicit `code_input`, then `image_input`, then `text_prompt`.
-2. **OCR Path:** When an image is uploaded, `image_to_code_candidate()` extracts normalized Python code, mean OCR confidence, and formatting/confidence warnings (`notes`). `routed.normalized_text` enters the same `_run_code_pipeline()` path as pasted code, while OCR `notes` flow directly into `ReportSchema.notes` and `app.py` user warnings.
-3. **Static Gate Before Execution:** AST syntax checking (`dependency_summary`) runs first. Invalid syntax immediately returns status `"error"` without running auto-fix or Docker execution.
-4. **Dependency Policy Before Auto-Fix:** Policy evaluation checks `missing_modules` before Pylint/Bandit auto-fix so unused third-party imports cannot be silently stripped to bypass `strict` or `install` policies. In `fallback` mode, missing imports trigger a rewrite attempt and re-evaluation; if dependencies remain unresolved, execution is blocked (`"dependency_blocked"`).
-
----
-
-## 4. Fix Verification Semantics
-
-Runtime fixes progress strictly through separate observable states inside `fix_verification`:
-
-1. **Suggested (`suggested_unverified`):** Passed AST syntax validation only; not yet executed.
-2. **Executed (`suggested_failed_execution`, `executed_pending_tests`, `executed_ambiguous_unverified`, `executed_failed_tests`):**
-   - If sandbox re-execution fails, status stays `"suggested_failed_execution"` and original code is preserved (`verified=False`).
-   - If sandbox re-execution succeeds, `executed=True` is set and the candidate is passed to pytest.
-   - If `ambiguous=True` (e.g., the debugger invented `return 0.0` on empty input without an explicit boundary contract), the fix is **never** promoted to `verified=True`: original code is restored as `final_code`, resulting in `"executed_ambiguous_unverified"` (`partial_success`) if pytest passes or `"executed_failed_tests"` (`test_failed`) if pytest fails.
-3. **Verified (`verified_by_execution`):** Promoted to `verified=True` **only** after passing **both** sandbox re-execution and generated pytest checks (`pytest_result["status"] == "success"`) without unresolved ambiguity.
-
----
-
-## 5. Graceful Degradation & Failure Modes
-
-| Condition | Pipeline Status | Execution Performed? | Behavior |
-| :--- | :--- | :--- | :--- |
-| `GROQ_API_KEY` missing / placeholder / API failure in Text Prompt mode | `error` | No | Fails before code generation; sanitizes error and separates AI service failure from execution status. |
-| Groq failure during runtime debugging | `execution_failed` | Initial code ran | Initial execution error is preserved; `llm_debug` records the sanitized LLM error; no fabricated fix is applied. |
-| Missing dependencies (`strict` / `install` / failed `fallback`) | `dependency_blocked` | No | Never runs automatic `pip install`; prints manual install command cleanly. |
-| Docker daemon stopped or `securecode-sandbox:latest` absent | `sandbox_unavailable` | No | Fail-closed preflight blocks execution and skips pytest (`"skipped"`). Never runs code on host. |
-| Infinite loop / wall-clock timeout | `timeout` | Stopped on timeout | Container is forcefully terminated (`docker rm -f`); output/error reflects timeout. |
-| Generated pytest fails or hits collection error | `test_failed` | Initial / tests ran | Never reports overall `success`; rejects candidate runtime fix back to original code. |
+*SecureCode AI — AI-assisted Python code generation, security analysis and test-based verification.*
