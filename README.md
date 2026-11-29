@@ -1,1035 +1,312 @@
-# 🔐 SecureCode AI
+# SecureCode AI
 
-### Multimodal LLM-Driven Secure Code Synthesis, Debugging, Testing & Static Analysis Framework
+Multimodal LLM-driven Python code synthesis, dependency-policy enforcement, static analysis, fail-closed Docker sandbox execution, automated debugging, and pytest verification framework.
 
-SecureCode AI is a **Python-based developer security and code-analysis framework** that combines **Large Language Models (LLMs)** with traditional static-analysis and testing tools to assist with code generation, security analysis, debugging, automated remediation, dependency inspection, execution, and test generation.
-
-The application provides a **Streamlit-based interface** through which users can submit a natural-language programming request, paste source code, or upload a screenshot of code. Uploaded screenshots are processed through OCR before entering the analysis pipeline.
-
-The framework follows a security-oriented workflow:
-
-> **Input → Code Generation / Extraction → Dependency Analysis → Static Security Analysis → Automated Remediation → Controlled Execution → Test Generation → Pytest Validation → Unified Report**
+> **Core engineering principle:** Use LLMs for synthesis and reasoning, and rely on deterministic static analyzers, container isolation, and sandboxed pytest execution as evidence rather than trusting generated code or fixes blindly.
 
 ---
 
-## ✨ Key Features
+## 1. Project Purpose & Intended Users
 
-### 🧠 Multimodal Code Input
+SecureCode AI demonstrates how LLM-assisted coding workflows can be paired with deterministic verification and local container isolation before code or suggested fixes are presented as trustworthy.
 
-SecureCode AI accepts code-related input through three modes:
-
-* **Text Prompt** — describe the functionality you want to build.
-* **Paste Code** — submit existing Python code for analysis, debugging, and testing.
-* **Image Upload** — upload a screenshot of source code and extract candidate code using OCR.
-
-This allows the framework to operate across both conventional text-based development workflows and image-based code input.
+**Intended users:**
+- **Developers, students, and technical reviewers/interviewers** evaluating safe local AI code generation, static/dynamic analysis, and bug verification workflows.
+- **Scope note:** Designed as a **local single-user workstation application**, not a production multi-tenant SaaS service.
 
 ---
 
-### 🤖 LLM-Assisted Code Synthesis
+## 2. Core Features
 
-Natural-language programming requests can be converted into Python code using a Groq-hosted LLM.
+1. **Multimodal Input Routing (`utils/input_router.py`):**
+   - **Text Prompt:** Distinguishes natural-language coding prompts (including short 1-word prompts such as `quicksort` and prompts containing Python keywords) from raw source code.
+   - **Paste Code:** Preserves leading indentation cleanly (including first-line indentation) and treats UI paste intent as code.
+   - **Image Upload (`utils/image_processor.py`):** Validates image formats/streams, adapts dark vs. light screenshot luminance, upscales small captures, reads Tesseract OCR data, preserves Python indentation using monospaced word coordinates (`image_to_data`) when confidence/alignment are reliable, and emits explicit warnings when indentation cannot be verified.
+2. **Dependency Intelligence & Fail-Closed Policies (`utils/dependency_manager.py`, `utils/dependency_policy.py`):**
+   - Inspects imports purely via AST (`ast.parse()`) without executing untrusted code.
+   - Uses `sys.stdlib_module_names` and common import-to-PyPI mappings (`PIL` → `Pillow`, `cv2` → `opencv-python`, `yaml` → `PyYAML`, `sklearn` → `scikit-learn`, `bs4` → `beautifulsoup4`).
+   - Enforces `strict`, `fallback` (standard-library rewrite), and `install` policies. Never silently runs `pip install`.
+3. **Static Analysis & Safe Auto-Fix (`modules/static_analysis.py`, `modules/code_synthesis.py`):**
+   - Runs **Bandit**, **Pylint**, and **offline local Semgrep** (when installed) in allowlisted subprocess environments without exposing `GROQ_API_KEY`.
+   - Syntax-validates auto-fixes for security/style issues and triggers **static re-analysis** after fixes.
+4. **Fail-Closed Docker Sandbox (`utils/sandbox.py`, `modules/dynamic_analysis.py`):**
+   - Executes untrusted Python code (`10s` default timeout) and `pytest` suites (`30s` default timeout) strictly inside ephemeral non-root Docker containers (`--network=none`, `--read-only`, `--cap-drop=ALL`, bounded `tmpfs`, bounded output capture). Never falls back to host execution.
+5. **Debugger & Verification Contract Semantics (`modules/debugger.py`, `modules/test_generator.py`):**
+   - Parses Python tracebacks, generates plain-English explanations, proposes syntax-validated fixes, and distinguishes **suggested**, **executed**, **ambiguous/unconfirmed**, and **pytest-verified** fixes.
+   - Generates normal, boundary, and error pytest tests and requires pytest verification before marking any fix `verified`.
+6. **Honest Streamlit UI & Unified Reporting (`app.py`, `utils/report_builder.py`):**
+   - Displays **Code Executed in Sandbox: Yes/No**, **Static Analysis Findings**, **AI/LLM Service Errors**, **OCR Formatting Warnings**, **Verified vs. Unverified Fixes**, overview metrics (`Static Issues`, `Bandit Issues`, `Semgrep Findings`, `Pylint Score`, `Pytest Passed/Failed/Skipped/Errors`, `Missing Dependencies`, `Static Analysis Status`), six interactive tabs, and an expandable unified JSON report.
 
-Example:
+---
 
-```text
-Create a password hashing function using bcrypt.
+## 3. Architecture & Execution Flow
+
+High-level flow (detailed sequence and contract transitions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
+
 ```
-
-The framework routes the request through the LLM layer and passes the resulting code through the downstream analysis pipeline.
-
-The LLM integration is abstracted behind a reusable interface in:
-
-```text
-modules/llm_core.py
-```
-
-The current default model configuration is:
-
-```text
-openai/gpt-oss-120b
-```
-
-The model can also be configured through the environment:
-
-```env
-GROQ_MODEL=openai/gpt-oss-120b
-```
-
----
-
-### 🖼️ Screenshot-to-Code OCR
-
-The Image Upload workflow uses:
-
-* Pillow
-* pytesseract
-* Tesseract OCR
-
-Supported image formats include:
-
-```text
-PNG
-JPG
-JPEG
-WEBP
-BMP
-TIFF
-```
-
-The OCR pipeline performs basic preprocessing before extraction:
-
-1. Image loading
-2. Grayscale conversion
-3. Autocontrast
-4. Sharpening
-5. Contrast enhancement
-6. Tesseract OCR
-7. Text cleanup
-8. Code-likeness detection
-
-The extracted text is then routed into the normal code-analysis pipeline.
-
-> **Note:** OCR output is treated as candidate source code. Formatting and indentation may require correction, especially for indentation-sensitive languages such as Python.
-
----
-
-### 🛡️ Static Security Analysis
-
-SecureCode AI integrates multiple static-analysis tools:
-
-#### Bandit
-
-Used for identifying common Python security issues and generating security-oriented feedback for automated remediation.
-
-#### Pylint
-
-Used for code-quality analysis and style feedback.
-
-The framework can use Pylint findings as input to an LLM-assisted code-quality remediation pass.
-
-#### Semgrep
-
-Used as an additional pattern-based static-analysis layer for source-code findings.
-
-Using multiple analyzers provides different perspectives on the submitted code rather than relying exclusively on an LLM.
-
----
-
-### 🔧 LLM-Assisted Security & Quality Remediation
-
-The framework can use findings from static analysis as feedback for an LLM-assisted remediation step.
-
-The pipeline contains separate remediation paths for:
-
-* Security findings
-* Code-quality findings
-
-For security findings, the framework constructs security-focused remediation instructions and explicitly instructs the LLM to avoid introducing hardcoded credentials or reproducing the detected vulnerability.
-
-After remediation, static analysis is run again to provide another validation signal.
-
-Conceptually:
-
-```text
-Source Code
-    ↓
-Bandit / Pylint / Semgrep
-    ↓
-Findings
-    ↓
-LLM-assisted remediation
-    ↓
-Re-analysis
-```
-
-This creates a feedback loop instead of treating the first generated code version as final.
-
----
-
-### 📦 Dependency Analysis
-
-SecureCode AI performs source-level dependency inspection using Python AST-based analysis.
-
-The dependency layer identifies:
-
-* Imported modules
-* Standard-library modules
-* Third-party modules
-* Potentially missing dependencies
-* Suggested installation commands
-
-The pipeline can therefore identify dependency-related problems before attempting downstream execution and testing.
-
----
-
-### ⚙️ Controlled Code Execution
-
-The framework includes subprocess-based execution with configurable timeouts.
-
-Current pipeline defaults include:
-
-```text
-Code execution timeout : 10 seconds
-Pytest timeout         : 30 seconds
-```
-
-Execution results can be used to detect runtime failures.
-
-When execution fails, the framework can invoke the debugging/remediation workflow.
-
-> **Security note:** This is controlled subprocess-based execution, not a hardened OS-level or container-isolated sandbox. Untrusted code should not be treated as completely isolated merely because a timeout is applied.
-
----
-
-### 🐛 LLM-Assisted Debugging
-
-When dynamic execution produces an error, SecureCode AI can pass the execution output to the LLM debugging layer.
-
-The workflow is:
-
-```text
-Execute Code
-     ↓
-Runtime Failure
-     ↓
-Capture Error
-     ↓
-LLM Bug Explanation
-     ↓
-LLM-Assisted Fix
-```
-
-The application exposes the resulting explanation and fixed code through the Streamlit interface.
-
----
-
-### 🧪 Automated Test Generation
-
-The framework uses the LLM to generate a Pytest suite for the analyzed code.
-
-Generated tests are then executed using:
-
-```text
-pytest
-```
-
-The application reports:
-
-* Number of generated tests
-* Passed tests
-* Failed tests
-* Skipped tests
-* Pytest output
-* Test errors
-
-This creates an additional validation stage after code analysis and remediation.
-
-> Generated tests are treated as an additional validation signal and are not assumed to be mathematically complete or guaranteed to cover every behavior.
-
----
-
-### 📊 Unified Analysis Report
-
-Results from different pipeline stages are consolidated into a structured report.
-
-The report can contain:
-
-```text
-Input metadata
-Code
-Generated code
-Fixed code
-Generated tests
-LLM information
-Bandit results
-Pylint results
-Semgrep results
-Dependency information
-Execution information
-Pytest results
-Bug explanation
-Pipeline notes
-```
-
-The Streamlit application presents the results through dedicated sections and also exposes the raw unified report as JSON.
-
----
-
-# 🏗️ System Architecture
-
-```text
-                         ┌─────────────────────┐
-                         │    Streamlit UI     │
-                         └──────────┬──────────┘
-                                    │
-                  ┌─────────────────┼─────────────────┐
-                  │                 │                 │
-                  ▼                 ▼                 ▼
-           Text Prompt         Paste Code       Image Upload
-                  │                 │                 │
-                  │                 │                 ▼
-                  │                 │          Pillow + OCR
-                  │                 │                 │
-                  └─────────────────┴─────────────────┘
-                                    │
-                                    ▼
-                           ┌─────────────────┐
-                           │   Input Router  │
-                           └────────┬────────┘
-                                    │
-                         ┌──────────┴──────────┐
-                         │                     │
-                         ▼                     ▼
-                  LLM Code Synthesis       Existing Code
-                         │                     │
-                         └──────────┬──────────┘
-                                    ▼
-                         ┌─────────────────────┐
-                         │ Dependency Analysis │
-                         └──────────┬──────────┘
-                                    ▼
-                     ┌────────────────────────────┐
-                     │     Static Analysis        │
-                     │ Bandit | Pylint | Semgrep │
-                     └─────────────┬──────────────┘
-                                   │
-                                   ▼
-                         ┌─────────────────────┐
-                         │ LLM-Assisted Fixing │
-                         └──────────┬──────────┘
-                                    │
-                                    ▼
-                         ┌─────────────────────┐
-                         │ Controlled Execution│
-                         └──────────┬──────────┘
-                                    │
-                          ┌─────────┴─────────┐
-                          │                   │
-                       Success              Failure
-                          │                   │
-                          │                   ▼
-                          │            LLM Debugging
-                          │                   │
-                          │                   ▼
-                          │            Auto-Fix Attempt
-                          │
-                          └──────────┬────────┘
-                                     ▼
-                           ┌───────────────────┐
-                           │ Test Generation   │
-                           │     + Pytest      │
-                           └─────────┬─────────┘
-                                     ▼
-                           ┌───────────────────┐
-                           │ Unified Reporting │
-                           └───────────────────┘
+Streamlit UI (app.py)
+  → Input Router (utils/input_router.py)
+  → Code Synthesis / Groq LLM (modules/code_synthesis.py, modules/llm_core.py) or OCR (utils/image_processor.py)
+  → Dependency Analysis & Static Analysis (utils/dependency_manager.py, modules/static_analysis.py)
+  → Dependency Policy Gate (utils/dependency_policy.py)
+  → Docker Sandbox / Dynamic Analysis (utils/sandbox.py, modules/dynamic_analysis.py)
+  → Debugger & Re-Execution (modules/debugger.py)
+  → Test Generator & Sandboxed Pytest (modules/test_generator.py)
+  → Report Builder (utils/report_builder.py)
+  → UI Results (app.py)
 ```
 
 ---
 
-# 🔄 End-to-End Pipeline
+## 4. Technology Stack
 
-The framework executes a multi-stage processing pipeline.
+- **Frontend / UI:** Streamlit `1.41.1`
+- **LLM Client & HTTP:** `groq==0.37.1`, `httpx==0.28.1`, `python-dotenv==1.2.2` (default model `openai/gpt-oss-120b`)
+- **OCR & Imaging:** `Pillow==11.1.0`, `pytesseract==0.3.13`, Tesseract OCR binary
+- **Static Analysis:** `bandit==1.9.4`, `pylint==4.0.5`, optional local `semgrep==1.162.0`
+- **Testing & Sandbox:** `pytest==9.0.3`, Docker Engine (`Dockerfile.sandbox` pinned `python:3.12-slim-bookworm`)
 
-### 1. Route Input
+---
 
-The input router determines whether the request contains:
+## 5. Repository Structure
 
 ```text
-TEXT_PROMPT
-CODE_INPUT
-IMAGE_UPLOAD
-EMPTY
-UNKNOWN
-```
-
----
-
-### 2. Generate or Extract Code
-
-Depending on the input:
-
-**Text Prompt**
-
-```text
-Natural Language
-      ↓
-Groq LLM
-      ↓
-Python Code
-```
-
-**Paste Code**
-
-```text
-Existing Python Code
-      ↓
-Direct Analysis
-```
-
-**Image Upload**
-
-```text
-Code Screenshot
-      ↓
-Image Preprocessing
-      ↓
-Tesseract OCR
-      ↓
-Extracted Text
-      ↓
-Code Analysis
-```
-
----
-
-### 3. Analyze Dependencies
-
-The dependency analyzer inspects imports and determines whether required modules appear to be available.
-
----
-
-### 4. Run Static Analysis
-
-The code is analyzed using:
-
-```text
-Bandit
-Pylint
-Semgrep
-```
-
----
-
-### 5. Apply Automated Remediation
-
-If security or quality issues are detected, the framework can invoke LLM-assisted remediation.
-
-The resulting code is analyzed again.
-
----
-
-### 6. Execute Code
-
-The framework runs the code using controlled subprocess execution with a timeout.
-
----
-
-### 7. Debug Runtime Failures
-
-If execution fails:
-
-```text
-Runtime Error
-     ↓
-Error Extraction
-     ↓
-LLM Explanation
-     ↓
-LLM-Assisted Fix
-```
-
----
-
-### 8. Generate Tests
-
-The LLM generates a Pytest suite based on the analyzed code.
-
----
-
-### 9. Execute Tests
-
-The generated tests are executed using Pytest.
-
----
-
-### 10. Build Unified Report
-
-All results are consolidated into a structured report for presentation through the Streamlit UI.
-
----
-
-# 🧩 Project Structure
-
-```text
-securecode-ai/
-│
-├── app.py
-│
+mywebride-securecode/
+├── app.py                        # Streamlit web application and UI status/error presentation
+├── Dockerfile.sandbox            # Hardened offline sandbox image definition (Python 3.12 + pytest)
+├── pytest.ini                    # Pytest marker configuration (`docker`)
+├── requirements.txt              # Pinned core Python dependencies
+├── requirements-semgrep.txt      # Optional pinned Semgrep dependency constraints
+├── .env.example                  # Environment variable template (placeholder key only)
+├── .gitignore                    # Excludes .env, caches, logs, temp files, virtual environments
+├── .dockerignore                 # Excludes .env, .git, tests, caches from Docker build context
+├── .streamlit/config.toml        # Streamlit local server configuration
+├── .github/workflows/ci.yml      # GitHub Actions workflow (py_compile, non-Docker pytest, Bandit)
+├── docs/
+│   ├── ARCHITECTURE.md           # Pipeline flow, module roles, fix verification state machine
+│   ├── SECURITY.md               # Sandbox isolation controls, trust assumptions, known limitations
+│   └── DEMO_GUIDE.md             # 5–7 minute technical interview demonstration script
 ├── modules/
-│   ├── __init__.py
-│   ├── code_synthesis.py
-│   ├── debugger.py
-│   ├── dynamic_analysis.py
-│   ├── llm_core.py
-│   ├── pipeline.py
-│   ├── static_analysis.py
-│   └── test_generator.py
-│
+│   ├── code_synthesis.py         # LLM Python generation, markdown extraction, AST checks, auto-fix
+│   ├── debugger.py               # Traceback parsing, explanations, fix suggestions, contract checks
+│   ├── dynamic_analysis.py       # Docker sandbox execution wrapper
+│   ├── llm_core.py               # Key validation, retries, timeouts, secret redaction, delimiters
+│   ├── pipeline.py               # End-to-end single-pass pipeline orchestrator
+│   ├── static_analysis.py        # Bandit, Pylint, and offline local Semgrep runners
+│   └── test_generator.py         # Pytest generation, syntax checks, and sandbox test runner
 ├── utils/
-│   ├── dependency_manager.py
-│   ├── dependency_policy.py
-│   ├── image_processor.py
-│   ├── input_router.py
-│   ├── report_builder.py
-│   └── sandbox.py
-│
-├── .streamlit/
-│   └── config.toml
-│
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
+│   ├── dependency_manager.py     # AST import extraction, stdlib classification, PyPI mappings
+│   ├── dependency_policy.py      # strict / fallback / install dependency policy engine
+│   ├── image_processor.py        # OCR preprocessing, confidence scoring, indentation reconstruction
+│   ├── input_router.py           # Multimodal input classification & normalization
+│   ├── report_builder.py         # Unified ReportSchema & Streamlit payload formatter
+│   └── sandbox.py                # Fail-closed Docker container lifecycle and security flags
+└── tests/                        # Unit, integration, UI AppTest, E2E, and live Docker test suites
 ```
 
 ---
 
-# 📁 Module Responsibilities
+## 6. Installation & Setup on Windows
 
-| Module                        | Responsibility                                    |
-| ----------------------------- | ------------------------------------------------- |
-| `app.py`                      | Streamlit user interface and result presentation  |
-| `modules/pipeline.py`         | End-to-end pipeline orchestration                 |
-| `modules/llm_core.py`         | Groq LLM client abstraction and response handling |
-| `modules/code_synthesis.py`   | Code generation and LLM-assisted code fixing      |
-| `modules/debugger.py`         | Runtime-error explanation and debugging workflow  |
-| `modules/dynamic_analysis.py` | Dynamic execution interface                       |
-| `modules/static_analysis.py`  | Bandit, Pylint, and Semgrep integration           |
-| `modules/test_generator.py`   | LLM test generation and Pytest execution          |
-| `utils/input_router.py`       | Input classification and routing                  |
-| `utils/image_processor.py`    | Image preprocessing and OCR extraction            |
-| `utils/dependency_manager.py` | Dependency/import analysis                        |
-| `utils/dependency_policy.py`  | Dependency handling policy                        |
-| `utils/sandbox.py`            | Controlled subprocess execution                   |
-| `utils/report_builder.py`     | Unified report construction                       |
+Prerequisites: Python 3.12 (`python --version`), Git (`git --version`), Docker Desktop (Linux containers), and optionally Tesseract OCR (`tesseract --version`).
 
----
-
-# 🛠️ Technology Stack
-
-## Application
-
-* Python
-* Streamlit
-
-## Artificial Intelligence
-
-* Groq API
-* LLM-assisted code synthesis
-* LLM-assisted code remediation
-* LLM-assisted debugging
-* LLM-generated tests
-
-## Security & Static Analysis
-
-* Bandit
-* Pylint
-* Semgrep
-
-## Testing
-
-* Pytest
-
-## Image Processing & OCR
-
-* Pillow
-* pytesseract
-* Tesseract OCR
-
-## Configuration
-
-* python-dotenv
-
----
-
-# 🚀 Getting Started
-
-## Prerequisites
-
-Before running SecureCode AI, install:
-
-* Python 3.10+
-* Git
-* Tesseract OCR
-* Semgrep
-* A Groq API key
-
-Verify Python:
-
-```bash
-python --version
-```
-
-Verify Git:
-
-```bash
-git --version
-```
-
-Verify Tesseract:
-
-```bash
-tesseract --version
-```
-
-Verify Semgrep:
-
-```bash
-semgrep --version
-```
-
----
-
-# 📥 Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/prasadnikam2005/securecode-ai.git
-cd securecode-ai
-```
-
-Create a virtual environment:
-
-### Windows
+Commands below target **Windows PowerShell**:
 
 ```powershell
+# 1. Clone and enter the repository
+git clone https://github.com/prasadnikam2005/securecode-ai.git
+cd securecode-ai
+
+# 2. Create and activate a virtual environment
 python -m venv .venv
-.venv\Scripts\activate
+.\.venv\Scripts\Activate.ps1
+
+# 3. Install core pinned dependencies
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-### Linux / macOS
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Install Python dependencies:
-
-```bash
-pip install -r requirements.txt
-```
+*(Linux/macOS equivalent: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`.)*
 
 ---
 
-# 🔑 Environment Configuration
+## 7. Environment & Groq API Configuration
 
-Create a `.env` file in the project root.
+1. Copy `.env.example` to `.env`:
 
-Use `.env.example` as the template:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-```env
-GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=openai/gpt-oss-120b
-GROQ_MAX_TOKENS=2048
-```
+2. Edit `.env` locally and replace the placeholder with your own Groq API key:
 
-Never commit `.env` to Git.
+   ```env
+   GROQ_API_KEY=your_groq_api_key_here
+   GROQ_MODEL=openai/gpt-oss-120b
+   GROQ_MAX_TOKENS=2048
+   ```
 
-The repository includes `.gitignore` rules to prevent environment secrets from being committed.
+3. **Credential handling:**
+   - Never commit `.env` (gitignored) or paste real API keys into code, logs, or screenshots.
+   - Missing, empty, whitespace-containing, or placeholder values (e.g., `your_groq_api_key_here`) are rejected before making network calls and sanitized from UI error messages.
 
 ---
 
-# ▶️ Run the Application
+## 8. Tesseract OCR Setup (Required Only for Image Upload)
 
-From the project root:
+1. Install **Tesseract OCR** for Windows (for example via the UB Mannheim Windows installer or `winget install UB-Mannheim.TesseractOCR`).
+2. Add the Tesseract installation directory (typically `C:\Program Files\Tesseract-OCR`) to your system/user `PATH`, or configure `pytesseract.pytesseract.tesseract_cmd`.
+3. Verify installation:
 
-```bash
+   ```powershell
+   tesseract --version
+   ```
+
+If Tesseract is absent or fails, Image Upload returns a clear error banner without crashing or inventing text.
+
+---
+
+## 9. Docker Desktop Setup & Sandbox Image Build
+
+Untrusted user/LLM code and generated pytest suites execute strictly inside Docker Linux containers.
+
+1. Start **Docker Desktop** and ensure **Linux containers** mode is active (`desktop-linux` context).
+2. Verify connectivity:
+
+   ```powershell
+   docker version
+   docker info
+   ```
+
+3. Build the sandbox image from the repository root:
+
+   ```powershell
+   docker build -f Dockerfile.sandbox -t securecode-sandbox:latest .
+   ```
+
+> `Dockerfile.sandbox` pins `python:3.12-slim-bookworm` by immutable multi-arch OCI index digest (`@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64`). Update intentionally when pulling upstream base security patches.
+
+---
+
+## 10. Optional Semgrep Installation (`requirements-semgrep.txt`)
+
+Semgrep is intentionally excluded from core `requirements.txt` because its OpenTelemetry dependency constraints can conflict with unrelated environments. If offline/local Semgrep findings are desired alongside Bandit and Pylint:
+
+```powershell
+python -m pip install -r requirements.txt -r requirements-semgrep.txt
+```
+
+- Uses local/configured rules (`SECURECODE_SEMGREP_CONFIG`, `.semgrep.yml`, or built-in offline fallback rules), never `semgrep --config=auto`.
+- When Semgrep is unavailable, `static_analysis` marks Semgrep as `skipped` and overall static analysis status as `partial` rather than failing silently.
+- *Environment note:* Fresh isolated installation from `requirements-semgrep.txt` previously hit a PyPI network/download error in this workstation environment, whereas an existing global Semgrep `1.162.0` binary worked locally.
+
+---
+
+## 11. Running the Streamlit Application & Example Workflows
+
+```powershell
 streamlit run app.py
 ```
 
-The application will open in the browser.
+Open `http://localhost:8501`. Choose an input mode, select **Dependency Policy** (`fallback` or `strict`), and click **Run SecureCode Pipeline**:
 
-The interface provides:
+- **Text Prompt example:** `Create a password hashing function using hashlib`
+- **Paste Code example:**
+  ```python
+  def greet(name: str) -> None:
+      print("Hello", name)
 
-```text
-Text Prompt
-Paste Code
-Image Upload
+  greet("SecureCode")
+  ```
+- **Image Upload tips:** Use high-resolution, single-window monospaced code screenshots (light or dark background) with minimal background clutter, and review extracted code/warnings before relying on results.
+
+See [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for a guided 5–7 minute demonstration script.
+
+---
+
+## 12. Running Tests & Static Checks
+
+### Non-Docker Unit, Integration, UI & Regression Tests
+*(Mocks external Groq/Docker boundaries where appropriate; runs fast locally without live containers or API calls.)*
+
+```powershell
+python -m pytest -m "not docker" -q
 ```
 
-Select an input mode, provide the required input, and click:
+### Live Docker Sandbox Integration Tests
+*(Requires running Docker Desktop Linux engine and built `securecode-sandbox:latest` image.)*
 
-```text
-🚀 Run SecureCode Pipeline
+```powershell
+python -m pytest -m docker -v
+```
+
+### Bytecode Compilation & Self-Security Scan
+
+```powershell
+python -m py_compile app.py modules/*.py utils/*.py tests/*.py
+python -m bandit -q -r app.py modules utils -lll
 ```
 
 ---
 
-# 🧪 Example Workflow
+## 13. Troubleshooting Common Failures
 
-## Example: Analyze Existing Python Code
-
-Input:
-
-```python
-def greet(name):
-    print("Hello", name)
-
-greet("Prasad")
-```
-
-The pipeline can process the code through:
-
-```text
-Input
- ↓
-Dependency Analysis
- ↓
-Bandit
- ↓
-Pylint
- ↓
-Semgrep
- ↓
-Execution
- ↓
-Generated Tests
- ↓
-Pytest
- ↓
-Unified Report
-```
-
-The application exposes the resulting analysis through:
-
-* Original/Input Code
-* Fixed Code
-* Static Analysis
-* Dependency Report
-* Pytest Results
-* Bug Explanation
-* Raw Unified Report JSON
+| Symptom / Banner | Cause | Next Step |
+| :--- | :--- | :--- |
+| `GROQ_API_KEY is missing` / placeholder error | `.env` missing or placeholder key unchanged | Create `.env` from `.env.example` and set a valid key. |
+| `Docker sandbox is unavailable` | Docker Desktop stopped or image missing | Start Docker Desktop (Linux containers) and build `securecode-sandbox:latest`. |
+| `Code was NOT executed: missing third-party dependencies...` | `strict` policy or unresolved imports | Switch policy to `fallback` (stdlib rewrite) or inspect suggested packages in Tab 3. |
+| `Invalid Python syntax: code was NOT executed` | Submitted/OCR code contains syntax errors | Fix reported line/syntax issue before re-running. |
+| `Image OCR extraction failed` / Tesseract error | Missing Tesseract binary or corrupt image | Install Tesseract on `PATH`; upload valid PNG/JPG/WEBP/BMP/TIFF. |
+| `OCR formatting warning` | Low OCR confidence or irregular alignment | Inspect and fix extracted indentation manually in pasted code before relying on results. |
+| `Generated pytest checks failed...` | Candidate fix or original code failed generated tests | Review Tab 5 (`Pytest Results`) and Tab 6 (`Debugger & Verification`). Unverified fixes are not promoted. |
 
 ---
 
-# 🖼️ Image-Based Workflow
+## 14. Verification Evidence vs. Scope Boundaries
 
-A screenshot containing source code can be uploaded through **Image Upload**.
-
-```text
-Screenshot
-    ↓
-Pillow
-    ↓
-Image Preprocessing
-    ↓
-Tesseract OCR
-    ↓
-Text Cleanup
-    ↓
-Code Candidate
-    ↓
-SecureCode Pipeline
-```
-
-For best results:
-
-* Use high-resolution screenshots.
-* Keep the code clearly visible.
-* Avoid excessive background content.
-* Prefer dark-on-light or light-on-dark high-contrast code.
-* Avoid screenshots containing multiple unrelated windows.
-* Review OCR output before relying on it for execution.
+- **Verified locally:**
+  - Non-Docker unit/integration/UI (`AppTest`) and synthetic real-Tesseract OCR tests (`tests/`).
+  - Live Docker sandbox integration tests (`pytest -m docker`: non-root UID `65534`, `--network=none`, `--read-only`, `noexec` tmpfs, timeout kill, cleanup, 64 KiB output cap) against Windows Docker Desktop.
+  - Real Groq API connectivity, real Bandit, real Pylint, real global Semgrep `1.162.0`, real Tesseract `5.5.3` OCR, bytecode compilation, and Bandit high-severity scan.
+- **Tested with mocks:**
+  - Streamlit UI component tests (`tests/test_app_ui.py`, `tests/test_app_smoke.py`) and end-to-end UI error/session-state tests use `streamlit.testing.v1.AppTest` with mocked pipeline payloads rather than a headless Chromium browser suite.
+  - Unit tests in `tests/test_llm_core.py`, `tests/test_debugger.py`, `tests/test_test_generator.py`, and `tests/test_pipeline.py` isolate LLM HTTP calls and Docker calls cleanly.
+- **Not verified:**
+  - Remote execution of `.github/workflows/ci.yml` on GitHub-hosted Ubuntu runners.
+  - Clean-room isolated PyPI install of `requirements-semgrep.txt` (blocked by upstream PyPI download error during local check).
+  - Multi-user concurrent deployment, HTTPS/auth reverse-proxying, or browser-native DOM E2E automation.
+- **Known limitations:**
+  - See [docs/SECURITY.md](docs/SECURITY.md) for host/Docker daemon trust boundaries, OCR character-glyph limits (`0` vs `@`, omitted bare `"""`), single-file execution scope, and why generated tests cannot guarantee formal correctness.
 
 ---
 
-# 🔐 Security Design Considerations
+## 15. Screenshots
 
-SecureCode AI is designed around a **defense-in-depth analysis workflow** rather than relying on a single mechanism.
+Live browser screenshot capture during local verification was interrupted cleanly by user browser control takeover before saving final image assets; no synthetic or unverified screenshots are checked in.
 
-### Multiple Analysis Layers
-
-```text
-LLM
- ↓
-Bandit
- ↓
-Pylint
- ↓
-Semgrep
- ↓
-Dependency Analysis
- ↓
-Runtime Execution
- ↓
-Pytest
-```
-
-Each layer provides a different type of signal.
-
-### Secret Handling
-
-API credentials are loaded through environment variables:
-
-```python
-os.getenv("GROQ_API_KEY")
-```
-
-Secrets are intentionally excluded from version control.
-
-The repository provides:
-
-```text
-.env.example
-```
-
-rather than a real credential file.
-
-### Timeout-Based Execution Control
-
-The execution pipeline uses explicit timeouts to prevent indefinitely running processes.
-
-Current defaults:
-
-```text
-Execution timeout: 10 seconds
-Pytest timeout:    30 seconds
-```
-
-### Important Security Limitation
-
-SecureCode AI should **not** be described as a fully isolated security sandbox.
-
-The current implementation uses subprocess-based execution with timeouts. It does not provide complete operating-system, container, VM, network, filesystem, or privilege isolation.
-
-For production deployment involving genuinely untrusted code, stronger isolation mechanisms should be added.
+Expected locations once captured locally under `docs/screenshots/`:
+- `docs/screenshots/01_paste_code.png` — Paste Code input view and dependency policy selector
+- `docs/screenshots/02_success_overview.png` — Successful execution overview, sandbox execution flag, and summary metrics
+- `docs/screenshots/03_pytest_results.png` — Pytest Results tab showing generated tests and pass counts
+- `docs/screenshots/04_static_analysis_eval.png` — Static Analysis tab showing Bandit/Pylint findings on vulnerable code (`eval`)
+- `docs/screenshots/05_debugger_verification.png` — Debugger explanation and unverified vs. verified fix status
+- `docs/screenshots/06_ocr_image_upload.png` — Image Upload OCR extraction and formatting notes
 
 ---
 
-# ⚠️ Current Limitations
+## 16. Future Improvements
 
-SecureCode AI is an engineering prototype/framework and has several areas that can be improved.
-
-### OCR Accuracy
-
-OCR can lose source-code formatting, especially indentation-sensitive formatting.
-
-Python indentation may therefore require post-processing or manual verification.
-
-### LLM Reliability
-
-LLM-generated code, fixes, explanations, and tests can contain mistakes.
-
-The framework therefore combines LLM output with static analysis and test execution rather than treating LLM output as automatically correct.
-
-### Generated Test Quality
-
-Generated tests may contain incorrect assumptions or assertions.
-
-A failing generated test does not automatically prove that the application code is incorrect.
-
-### Sandbox Isolation
-
-The current execution mechanism is subprocess-based rather than a hardened security sandbox.
-
-### Static Analysis Coverage
-
-Bandit, Pylint, and Semgrep provide valuable analysis but cannot prove that code is secure or bug-free.
-
-### Dependency Detection
-
-AST-based import analysis is useful for identifying dependency candidates but cannot perfectly model every dynamic import or runtime dependency mechanism.
+- [ ] Multi-file project and dependency graph analysis
+- [ ] Multi-language execution and analyzer profiles beyond Python
+- [ ] Configurable, curated container dependency profiles
+- [ ] Test quality scoring and mutation/coverage metrics
+- [ ] Exportable HTML/PDF reports and persistent local run history
+- [ ] Browser-level end-to-end UI test automation
 
 ---
 
-# 📈 Example Output Metrics
+## Author & License
 
-A pipeline execution can expose metrics such as:
-
-```text
-Static Issues
-Bandit Issues
-Semgrep Findings
-Pylint Score
-Pytest Passed
-Pytest Failed
-Pytest Skipped
-Missing Dependencies
-```
-
-This provides a compact overview while detailed results remain available in the corresponding report sections.
-
----
-
-# 🔬 Engineering Approach
-
-The project follows several engineering principles:
-
-### Separation of Concerns
-
-The UI, pipeline orchestration, LLM integration, static analysis, OCR, dependency analysis, execution, testing, and reporting are separated into dedicated modules.
-
-### Tool-Assisted Validation
-
-Instead of relying exclusively on an LLM:
-
-```text
-LLM
-+
-Static Analysis
-+
-Dependency Analysis
-+
-Dynamic Execution
-+
-Automated Testing
-```
-
-are combined into a single workflow.
-
-### Structured Results
-
-Pipeline stages return structured information that can be aggregated into a unified report.
-
-### Failure-Aware Processing
-
-The pipeline attempts to distinguish:
-
-* Successful execution
-* Dependency-related problems
-* Runtime failures
-* Test failures
-* LLM failures
-* Partial completion
-
-rather than assuming every pipeline execution succeeds.
-
----
-
-# 🗺️ Future Improvements
-
-Potential future enhancements include:
-
-* [ ] Improved OCR formatting and indentation recovery
-* [ ] Better code-language detection
-* [ ] Multi-language source-code support
-* [ ] Stronger Semgrep error handling
-* [ ] Generated-test validation and self-correction
-* [ ] Test quality scoring
-* [ ] Containerized execution isolation
-* [ ] Network-access restrictions for executed code
-* [ ] Resource limits for CPU and memory
-* [ ] More advanced dependency resolution
-* [ ] Security finding severity dashboards
-* [ ] Persistent analysis history
-* [ ] Exportable HTML/PDF reports
-* [ ] CI/CD integration
-* [ ] GitHub repository scanning
-* [ ] Pull-request security analysis
-* [ ] Authentication and multi-user support
-* [ ] Code-language-specific analysis pipelines
-
----
-
-# 🎯 Project Objectives
-
-The primary objectives of SecureCode AI are to explore how LLMs can be integrated into a **security-aware software development workflow** while maintaining additional validation layers.
-
-The project focuses on:
-
-1. **AI-assisted code generation**
-2. **Security-oriented static analysis**
-3. **Automated remediation**
-4. **Runtime debugging**
-5. **Automated test generation**
-6. **Dependency inspection**
-7. **Multimodal code extraction**
-8. **Unified developer feedback**
-
-The central idea is:
-
-> **Use LLMs for generation and reasoning, but use deterministic developer tools and execution-based validation to provide additional evidence about the resulting code.**
-
----
-
-# 📚 Technical Concepts Demonstrated
-
-This project demonstrates practical implementation of:
-
-* Large Language Model APIs
-* Prompt engineering
-* LLM orchestration
-* Multimodal input handling
-* OCR
-* Static application security testing (SAST)
-* Automated code remediation
-* AST-based dependency analysis
-* Dynamic program execution
-* Runtime debugging
-* Automated test generation
-* Pytest integration
-* Structured reporting
-* Environment-based secret management
-* Modular Python architecture
-* Streamlit application development
-
----
-
-# 👨‍💻 Author
-
-**Prasad Nikam**
-
-Computer Science Engineering — Artificial Intelligence & Machine Learning
-
-GitHub:
-
-`https://github.com/prasadnikam2005`
-
----
-
-# 📄 License
-
-This project is currently provided as a portfolio/engineering project.
-
-A formal open-source license can be added separately depending on the intended distribution and usage requirements.
-
----
-
-# ⭐ Project Summary
-
-**SecureCode AI** demonstrates a practical approach to combining **LLM-based software engineering capabilities with traditional security and testing tools**.
-
-Rather than treating an LLM as the sole source of truth, the framework creates a multi-stage workflow:
-
-```text
-          ┌────────────────────┐
-          │ Human / Application│
-          │       Input        │
-          └─────────┬──────────┘
-                    ↓
-          ┌────────────────────┐
-          │ LLM / OCR / Router │
-          └─────────┬──────────┘
-                    ↓
-          ┌────────────────────┐
-          │ Static Analysis    │
-          │ Bandit/Pylint/     │
-          │ Semgrep            │
-          └─────────┬──────────┘
-                    ↓
-          ┌────────────────────┐
-          │ LLM-Assisted       │
-          │ Remediation        │
-          └─────────┬──────────┘
-                    ↓
-          ┌────────────────────┐
-          │ Dependency +       │
-          │ Runtime Analysis   │
-          └─────────┬──────────┘
-                    ↓
-          ┌────────────────────┐
-          │ Test Generation +  │
-          │ Pytest Validation  │
-          └─────────┬──────────┘
-                    ↓
-          ┌────────────────────┐
-          │ Unified Engineering│
-          │ Report             │
-          └────────────────────┘
-```
-
-The result is a modular experimentation platform for investigating how **generative AI, application security tooling, automated testing, and developer feedback loops** can work together in a single software-engineering workflow.
+- **Author:** Prasad Nikam — Computer Science Engineering (Artificial Intelligence & Machine Learning), GitHub: `https://github.com/prasadnikam2005`
+- **License:** Provided as an engineering/portfolio demonstration project; add a formal open-source license file before external redistribution.

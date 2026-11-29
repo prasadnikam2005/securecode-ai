@@ -14,7 +14,9 @@ class AnalysisSummary:
     pytest_passed: int = 0
     pytest_failed: int = 0
     pytest_skipped: int = 0
+    pytest_errors: int = 0
     dependency_missing_count: int = 0
+    analysis_status: str = "unknown"
 
 
 @dataclass
@@ -32,6 +34,7 @@ class ReportSchema:
     original_input: str = ""
     generated_code: str = ""
     fixed_code: str = ""
+    final_code: str = ""
     bug_explanation: str = ""
     generated_tests: str = ""
     llm_generation: LLMBlock = field(default_factory=LLMBlock)
@@ -42,6 +45,9 @@ class ReportSchema:
     semgrep: Dict[str, Any] = field(default_factory=dict)
     pytest: Dict[str, Any] = field(default_factory=dict)
     dependencies: Dict[str, Any] = field(default_factory=dict)
+    dependency_decision: Dict[str, Any] = field(default_factory=dict)
+    execution: Dict[str, Any] = field(default_factory=dict)
+    fix_verification: Dict[str, Any] = field(default_factory=dict)
     status: str = "draft"
     notes: List[str] = field(default_factory=list)
 
@@ -65,14 +71,9 @@ def build_analysis_summary(
     analysis = analysis or {}
     pytest_result = pytest_result or {}
 
+    raw_summary = _safe_get(analysis, "summary", {}) or {}
     bandit_summary = _safe_get(analysis.get("bandit"), "summary", {}) or {}
     pylint_summary = _safe_get(analysis.get("pylint"), "summary", {}) or {}
-    severity_counts = pylint_summary.get("severity_counts", {
-        "LOW": 0,
-        "MEDIUM": 0,
-        "HIGH": 0,
-        "CRITICAL": 0,
-    })
     semgrep_summary = _safe_get(analysis.get("semgrep"), "summary", {}) or {}
     dependency_report = analysis.get("dependencies", {}) or {}
     pytest_summary = _safe_get(pytest_result, "summary", {}) or {}
@@ -86,6 +87,23 @@ def build_analysis_summary(
     passed = int(pytest_summary.get("passed", 0) or 0)
     failed = int(pytest_summary.get("failed", 0) or 0)
     skipped = int(pytest_summary.get("skipped", 0) or 0)
+    errors = int(pytest_summary.get("errors", 0) or 0)
+
+    analysis_status = str(raw_summary.get("analysis_status") or "").strip()
+    if not analysis_status:
+        tool_statuses = [
+            str(_safe_get(analysis.get(tool), "status", "") or "").lower()
+            for tool in ("bandit", "pylint", "semgrep")
+            if isinstance(analysis.get(tool), dict) and analysis.get(tool)
+        ]
+        if not tool_statuses:
+            analysis_status = "unknown"
+        elif all(st == "success" for st in tool_statuses):
+            analysis_status = "success"
+        elif any(st == "success" for st in tool_statuses):
+            analysis_status = "partial"
+        else:
+            analysis_status = "error"
 
     return AnalysisSummary(
         total_static_issues=bandit_issues + semgrep_findings + pylint_code_issues,
@@ -96,7 +114,9 @@ def build_analysis_summary(
         pytest_passed=passed,
         pytest_failed=failed,
         pytest_skipped=skipped,
+        pytest_errors=errors,
         dependency_missing_count=missing_count,
+        analysis_status=analysis_status,
     )
 
 
@@ -106,12 +126,16 @@ def build_report(
     original_input: str = "",
     generated_code: str = "",
     fixed_code: str = "",
+    final_code: str = "",
     bug_explanation: str = "",
     generated_tests: str = "",
     llm_generation: Optional[Dict[str, Any]] = None,
     llm_debug: Optional[Dict[str, Any]] = None,
     analysis: Optional[Dict[str, Any]] = None,
     pytest_result: Optional[Dict[str, Any]] = None,
+    dependency_decision: Optional[Dict[str, Any]] = None,
+    execution: Optional[Dict[str, Any]] = None,
+    fix_verification: Optional[Dict[str, Any]] = None,
     status: str = "draft",
     notes: Optional[List[str]] = None,
 ) -> ReportSchema:
@@ -123,11 +147,14 @@ def build_report(
     analysis = analysis or {}
     pytest_result = pytest_result or {}
 
-    report = ReportSchema(
+    resolved_final_code = final_code or fixed_code or generated_code
+
+    return ReportSchema(
         input_mode=input_mode,
         original_input=original_input,
         generated_code=generated_code,
         fixed_code=fixed_code,
+        final_code=resolved_final_code,
         bug_explanation=bug_explanation,
         generated_tests=generated_tests,
         llm_generation=LLMBlock(
@@ -149,17 +176,18 @@ def build_report(
         pylint=analysis.get("pylint", {}) if isinstance(analysis, dict) else {},
         semgrep=analysis.get("semgrep", {}) if isinstance(analysis, dict) else {},
         dependencies=analysis.get("dependencies", {}) if isinstance(analysis, dict) else {},
+        dependency_decision=dependency_decision if isinstance(dependency_decision, dict) else {},
+        execution=execution if isinstance(execution, dict) else {},
+        fix_verification=fix_verification if isinstance(fix_verification, dict) else {},
         pytest=pytest_result if isinstance(pytest_result, dict) else {},
         status=status,
         notes=notes or [],
     )
 
-    return report
-
 
 def format_report_for_streamlit(report: ReportSchema) -> Dict[str, Any]:
     """
-    Flatten the report into UI-friendly sections.
+    Flatten the report into UI-friendly sections while preserving full compatibility.
     """
     data = report.to_dict()
 
@@ -172,6 +200,7 @@ def format_report_for_streamlit(report: ReportSchema) -> Dict[str, Any]:
     dependencies = data.get("dependencies", {}) or {}
     missing_modules = dependencies.get("missing_modules", []) or []
     install_command = dependencies.get("install_command", "")
+    execution_data = data.get("execution", {}) or {}
 
     return {
         "meta": {
@@ -183,12 +212,14 @@ def format_report_for_streamlit(report: ReportSchema) -> Dict[str, Any]:
             "original_input": data.get("original_input", ""),
             "generated_code": data.get("generated_code", ""),
             "fixed_code": data.get("fixed_code", ""),
+            "final_code": data.get("final_code", ""),
             "generated_tests": data.get("generated_tests", ""),
         },
         "llm": {
             "generation": data.get("llm_generation", {}),
             "debug": data.get("llm_debug", {}),
             "bug_explanation": data.get("bug_explanation", ""),
+            "fix_verification": data.get("fix_verification", {}),
         },
         "analysis": {
             "summary": data.get("analysis_summary", {}),
@@ -196,8 +227,16 @@ def format_report_for_streamlit(report: ReportSchema) -> Dict[str, Any]:
             "pylint": pylint_output,
             "semgrep": semgrep_output,
             "dependencies": dependencies,
+            "dependency_decision": data.get("dependency_decision", {}),
             "missing_modules": missing_modules,
             "install_command": install_command,
+        },
+        "execution": {
+            "status": execution_data.get("status", ""),
+            "output": execution_data.get("output", None),
+            "errors": execution_data.get("errors", None),
+            "returncode": execution_data.get("returncode", None),
+            "details": execution_data,
         },
         "pytest": {
             "output": pytest_output,

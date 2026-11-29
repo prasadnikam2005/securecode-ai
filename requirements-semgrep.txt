@@ -1,0 +1,16 @@
+# Optional Semgrep static-analysis environment constraints compatible with requirements.txt.
+# Install alongside core requirements:
+#   pip install -r requirements.txt -r requirements-semgrep.txt
+semgrep==1.162.0
+click==8.1.8
+jsonschema==4.25.1
+opentelemetry-api==1.37.0
+opentelemetry-sdk==1.37.0
+opentelemetry-exporter-otlp-proto-http==1.37.0
+opentelemetry-exporter-otlp-proto-common==1.37.0
+opentelemetry-proto==1.37.0
+opentelemetry-instrumentation==0.58b0
+opentelemetry-instrumentation-requests==0.58b0
+opentelemetry-instrumentation-threading==0.58b0
+opentelemetry-semantic-conventions==0.58b0
+opentelemetry-util-http==0.58b0
