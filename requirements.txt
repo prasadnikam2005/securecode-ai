@@ -1,8 +1,9 @@
-streamlit
-groq
-python-dotenv
-Pillow
-pytesseract
-bandit
-pylint
-pytest
+streamlit==1.41.1
+groq==0.37.1
+httpx==0.28.1
+python-dotenv==1.2.2
+Pillow==11.1.0
+pytesseract==0.3.13
+bandit==1.9.4
+pylint==4.0.5
+pytest==9.0.3

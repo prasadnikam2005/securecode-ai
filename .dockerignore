@@ -1,0 +1,17 @@
+# Exclude host secrets, VCS history, tests, and virtualenvs from Docker build contexts.
+.env
+.env.*
+.git/
+.gitignore
+.pytest_cache/
+.streamlit/
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+ENV/
+tests/
+*.log
+*.tmp
+*.temp
